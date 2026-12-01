@@ -158,11 +158,16 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
   (index `#ff5c5c`, min 3 px; waveform see-through .78). Hover label on the index adds "Credits 0:50 – 2:31" /
   "Commercial black". Help explains the colours. `Player.setAnalysisMarks(Analysis.marks(r))` from ui.js
   renderLibrary (only for the video in the player; carries cards with boxes, blacks, scannedTo), re-checks events.
-  Checks (cueinfo.js `analysisChecks`, only with analysis results): red "On credit/title/text" (estimated
-  subtitle box, `subBox`, overlaps a card's box while both are on screen, ±0.2 s), red "Over black" (runs across
-  a commercial black), amber "Near credits" (< 5% of picture height apart), amber "Raised, no credit"
-  (raised or top, no credit/title within 20 s and no on-screen text at the time, inside the scanned range).
-  Subtitle box estimate: region + lines × (100/rows × 1.25)% high, longest line × 0.5 cell × 9/16 wide.
+  Checks (cueinfo.js `analysisChecks`, only with analysis results): red "On credit/title/text" = the subtitle box
+  (`subBox`) overlaps a card's box, or is less than **96 px at 1080p** from it (8.9% of the height up / down, 5% of the
+  width to the side; user's rule 2026-12-01, `TEXT_MARGIN_PX`), while both are on screen (±0.2 s); the tooltip gives
+  the distance ("About 78 px from…"). No "Near text" any more (merged into On text). Red "Over black" (runs across
+  a commercial black), amber "Raised, no credit" (raised or top, no credit/title within 20 s and no on-screen text
+  at the time, inside the scanned range).
+  Subtitle box = where the player draws it: the player draws subtitles in the picture minus 5% on every side
+  (SAFE in tools_make_player.py) at 75% of the file's size (SUB_SCALE), so the file's region % map to 5 + 0.9 × %;
+  font = 0.9 × 100/rows × tts:fontSize (cells) × 0.75 % of the height, lines 1.1 × font, widths measured on a canvas
+  (Arial); SCC / SRT use their sidecar region too. Checked against the drawn text in Chromium: within ~2 px.
   Blacks engine v3: silence = RMS ≤ −50 dBFS (a low noise floor counts); blacks with sound are dropped.
 - Results folder stays visible ("Subtitle QC Data" next to the videos): sharing results is crucial to the user
   (not hidden, not in Application Support).
@@ -214,7 +219,7 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
     without markers (checked against the old 1.0.0 build: same filters, same Clean line). Keep these files identical on
     both lines; merges main → video-analysis conflict in build.py / template.html (keep video-analysis's) and can leave
     Bridge's `case "markersRead"` twice (remove one).
-  - QC checks with text markers: `m.allText` → filters "On text" / "Near text", any text counts for "Raised, no credit".
+  - QC checks with text markers: `m.allText` → filter "On text", any text counts for "Raised, no credit".
   - Headless testing: OPFS folders (http://localhost) + `Analysis._useFolder`; headless Chromium crashes storing OPFS
     handles in IndexedDB, so tests stub HandleStore (real Chrome is fine with picked folders).
 - Version: this branch is 1.1.0 (`APP_VERSION`); main / release stay 1.0.0 until it's merged.

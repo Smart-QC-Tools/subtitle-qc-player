@@ -78,17 +78,27 @@
     }
     return regionAttr(reg, name, d);
   }
+  // The text's font size in cells (tts:fontSize: %, c or px; the last value when two are given).
+  function fontCells(p, reg, d) {
+    const v = (contentAttr(p, 'fontSize', reg, d) || '').trim().split(/\s+/).pop();
+    const m = v && v.match(/^([\d.]+)(%|c|px)$/);
+    if (!m) return 1;
+    const n = +m[1], k = m[2] === '%' ? n / 100 : m[2] === 'c' ? n : d.h ? n / (d.h / (d.rows || 15)) : 1;
+    return k > 0.2 && k < 4 ? k : 1;
+  }
   // -> { h: 'left'|'center'|'right'|'mixed', v: 'bottom'|'top'|'raised'|'vertical', lift: % of picture height above the bottom }
   function placementOf(p, regionId, root, resolveStyleAttr, lineCount) {
     const qh = getAttrByLocalName(p, 'halign'), qv = getAttrByLocalName(p, 'valign');
-    if (qh && qv) return { h: qh, v: qv, lift: null, box: null };   // SCC / SRT: worked out when the file was read
     const d = placementDoc(root, resolveStyleAttr);
     const reg = d.regions.get(regionId) || null;
     const wm = (regionAttr(reg, 'writingMode', d) || '').toLowerCase();
     if (wm.startsWith('tb')) return { h: 'center', v: 'vertical', lift: null, box: null };   // vertical Japanese: placed at the side by design
+    // The region and font size as the file gives them (subBox works out where the player draws the text).
+    const regionBox = (o, e, disp, al) => ({ ry0: o[1], ry1: o[1] + e[1], rx0: o[0], rx1: o[0] + e[0], disp, al, font: fontCells(p, reg, d), rows: d.rows || 15 });
     const o = pairPct(regionAttr(reg, 'origin', d), d) || [0, 0];
     const e = pairPct(regionAttr(reg, 'extent', d), d) || [100 - o[0], 100 - o[1]];
     const disp = (regionAttr(reg, 'displayAlign', d) || 'before').toLowerCase();
+    if (qh && qv) return { h: qh, v: qv, lift: null, box: regionBox(o, e, disp, qh === 'mixed' ? 'center' : qh) };   // SCC / SRT: worked out when the file was read
     // vertical: estimate where the text block sits inside its region
     const th = Math.min(e[1], Math.max(1, lineCount) * 6.5);
     let top, bottom;
@@ -104,12 +114,7 @@
     else if (al === 'end') al = rtl ? 'left' : 'right';
     let h = al;
     if (al === 'center') { const c = o[0] + e[0] / 2; h = Math.abs(c - 50) <= 8 ? 'center' : c < 50 ? 'left' : 'right'; }
-    // Where the text roughly is on the picture (in %), for the comparison with on-screen text: a line is about
-    // one cell high plus line spacing; the width is filled in from the longest line (see subBox).
-    const lh = 100 / (d.rows || 15) * 1.25, bh = Math.min(e[1], Math.max(1, lineCount) * lh);
-    let bt;
-    if (disp === 'after') bt = o[1] + e[1] - bh; else if (disp === 'center') bt = o[1] + (e[1] - bh) / 2; else bt = o[1];
-    return { h, v, lift: Math.max(0, Math.round(100 - bottom)), box: { top: bt, bottom: bt + bh, rx0: o[0], rx1: o[0] + e[0], al, cols: d.cols || 32, rows: d.rows || 15 } };
+    return { h, v, lift: Math.max(0, Math.round(100 - bottom)), box: regionBox(o, e, disp, al) };
   }
 
   // ---------------------------------------------------------------- issues
@@ -159,29 +164,44 @@
 
   // ---------------------------------------------------------------- against the video analysis (Mac app)
   // Credits and other on-screen text, and commercial blacks, found by Video Analysis for the video in the player.
-  const NEAR_PCT = 5, RAISED_WINDOW = 20, TIME_MARGIN = 0.2;
-  // The subtitle's box on the picture, in % (an estimate from its region, lines and longest line).
+  const RAISED_WINDOW = 20, TIME_MARGIN = 0.2;
+  // A subtitle less than 96 px (at 1080p) from on-screen text, up / down or to the side, counts as on it:
+  // players on other platforms draw subtitles a little differently (user's rule, 2026-12-01).
+  const TEXT_MARGIN_PX = 96, MARGIN_V = TEXT_MARGIN_PX / 1080 * 100, MARGIN_H = TEXT_MARGIN_PX / 1920 * 100;
+  // How the player draws subtitles: inside the picture minus 5% on every side, at 75% of the file's size
+  // (tools_make_player.py: SAFE, SUB_SCALE). A line is about 1.1 × the font size high.
+  const DRAW_INSET = 5, DRAW_AREA = 0.9, DRAW_SCALE = 0.75, DRAW_LINE = 1.1;
+  let measureCtx = null;
+  // Width of the longest line in % of a 16:9 picture, for a font size in % of the picture height.
+  function linesWidth(lines, fontPct) {
+    if (!measureCtx) { try { measureCtx = document.createElement('canvas').getContext('2d'); } catch (e) { measureCtx = null; } }
+    if (!measureCtx) return Math.max(...lines.map(l => Array.from(l).length)) * fontPct * 0.5 * 9 / 16;
+    measureCtx.font = `${(fontPct * 10.8).toFixed(2)}px Arial, Helvetica, "Liberation Sans", sans-serif`;
+    return Math.max(...lines.map(l => measureCtx.measureText(l).width)) / 19.2;
+  }
+  // The subtitle's box on the picture, in %, as the player draws it (region, font size, lines, line widths).
   function subBox(c) {
-    const p = c.placement, n = Math.max(1, c.lineCount || 1), len = Math.max(1, c.maxLineLength || 1);
-    const b = p && p.box;
-    const rows = b ? b.rows : 15, lh = 100 / rows * 1.25;
-    const width = Math.min(96, len * (100 / rows) * 0.5 * (9 / 16));   // a character is about half a line high, on a 16:9 picture
-    let top, bottom, x0, x1;
-    if (b) { top = b.top; bottom = b.bottom; }
-    else if (p && p.v === 'top') { top = 10; bottom = 10 + n * lh; }
-    else { bottom = 90; top = 90 - n * lh; }                            // SCC / SRT: the usual bottom position
-    const al = b ? b.al : (p && p.h) || 'center';
-    const r0 = b ? b.rx0 : 10, r1 = b ? b.rx1 : 90;
-    if (al === 'left') { x0 = r0; x1 = r0 + width; }
-    else if (al === 'right') { x1 = r1; x0 = r1 - width; }
-    else { const m = (r0 + r1) / 2; x0 = m - width / 2; x1 = m + width / 2; }
-    return { top, bottom, x0, x1 };
+    const p = c.placement, b = p && p.box;
+    const lines = String(c.text || '').split('\n').map(l => l.trim()).filter(Boolean);
+    if (!lines.length) lines.push('');
+    const font = DRAW_AREA * 100 / ((b && b.rows) || 15) * ((b && b.font) || 1) * DRAW_SCALE;
+    const height = lines.length * font * DRAW_LINE, width = Math.min(DRAW_AREA * 100, linesWidth(lines, font));
+    const map = v => DRAW_INSET + DRAW_AREA * v;          // file % -> picture %
+    const ry0 = b ? map(b.ry0) : DRAW_INSET, ry1 = b ? map(b.ry1) : 100 - DRAW_INSET;
+    const rx0 = b ? map(b.rx0) : DRAW_INSET, rx1 = b ? map(b.rx1) : 100 - DRAW_INSET;
+    const disp = b ? b.disp : (p && p.v === 'top' ? 'before' : 'after');
+    let top;
+    if (disp === 'after') top = ry1 - height; else if (disp === 'center') top = (ry0 + ry1 - height) / 2; else top = ry0;
+    const al = (b ? b.al : p && p.h) || 'center';
+    let x0;
+    if (al === 'left') x0 = rx0; else if (al === 'right') x0 = rx1 - width; else x0 = (rx0 + rx1 - width) / 2;
+    return { top, bottom: top + height, x0, x1: x0 + width };
   }
   const CARD_WORD = { credit: 'credit', title: 'title', text: 'on-screen text' };
   function analysisChecks(list) {
     const m = list === cueList && typeof marksNow === 'function' ? marksNow() : null;
     const off = effectiveOffset(), fr = 1 / (fps() || 24);
-    for (const c of list) { c.onText = c.nearText = c.raisedNoText = c.overBlack = c.textHere = null; }
+    for (const c of list) { c.onText = c.raisedNoText = c.overBlack = c.textHere = null; }
     if (!m) return;
     for (const c of list) {
       const [vb, ve] = cueVideoTime(c);
@@ -191,11 +211,13 @@
         if (!(vb < k.out + TIME_MARGIN && ve > k.in - TIME_MARGIN) || !k.box) continue;
         const ky0 = k.box[1] * 100, ky1 = (k.box[1] + k.box[3]) * 100, kx0 = k.box[0] * 100, kx1 = (k.box[0] + k.box[2]) * 100;
         const vGap = Math.max(ky0 - box.bottom, box.top - ky1), hGap = Math.max(kx0 - box.x1, box.x0 - kx1);
-        const info = { kind: CARD_WORD[k.kind] || 'on-screen text', text: k.text, in: k.in + off, out: k.out + off, gap: Math.max(0, vGap) };
-        if (vGap < 0 && hGap < 0) { c.onText = info; break; }
-        if (vGap < NEAR_PCT && hGap < 2 && !c.nearText) c.nearText = info;
+        if (!(vGap < MARGIN_V && hGap < MARGIN_H)) continue;
+        // apart: how far, in px at 1080p (the larger of the gap up / down and the gap to the side)
+        const px = vGap < 0 && hGap < 0 ? 0 : Math.max(1, Math.min(TEXT_MARGIN_PX - 1, Math.round(Math.max(vGap * 10.8, hGap * 19.2))));
+        const info = { kind: CARD_WORD[k.kind] || 'on-screen text', text: k.text, in: k.in + off, out: k.out + off, px };
+        if (!c.onText || px < c.onText.px) c.onText = info;
+        if (!px) break;
       }
-      if (c.onText) c.nearText = null;
       // a tester flagged text here, but where it sits on the picture wasn't found: worth a look (amber)
       if (!c.onText) for (const [a, b] of m.unknown || []) if (vb < b && ve > a) { c.textHere = { in: a + off, out: b + off }; break; }
       // Raised (or at the top) with nothing to make room for: no credit within 20 s, no on-screen text at the time.
@@ -218,7 +240,8 @@
     if (c.tooShort) add('duration', `Short ${secs(c.duration)}s`, `Under ${DUR.shortBad}s on screen (${c.duration.toFixed(3)}s)`);
     else if (c.tooLong) add('duration', `Long ${secs(c.duration)}s`, `Over ${DUR.longBad}s on screen (${c.duration.toFixed(3)}s)`);
     if (c.hasSuspiciousChars) add('suspicious', 'Odd char', 'Contains an invisible / control / replacement character');
-    if (c.onText) add('onText', `On ${c.onText.kind === 'on-screen text' ? 'text' : c.onText.kind}`, `Covers ${c.onText.text ? `the ${c.onText.kind} “${c.onText.text}”` : `on-screen text`} (${formatVideoTC(c.onText.in)} – ${formatVideoTC(c.onText.out)})`);
+    if (c.onText) { const t = c.onText, what = t.text ? `the ${t.kind} “${t.text}”` : 'on-screen text', when = `(${formatVideoTC(t.in)} – ${formatVideoTC(t.out)})`;
+      add('onText', `On ${t.kind === 'on-screen text' ? 'text' : t.kind}`, t.px ? `About ${t.px} px from ${what} ${when}, at 1080p: under ${TEXT_MARGIN_PX} px counts as on it` : `Covers ${what} ${when}`); }
     if (c.overBlack) add('overBlack', 'Over black', `Runs across the commercial black at ${formatVideoTC(c.overBlack.in)}`);
     if (c.pastEnd) add('pastEnd', 'Past end', `Still on screen after the video ends (the event ends ${formatVideoTC(c.end)}, the video at ${formatVideoTC(c.videoEnd)})`);
     return out;
@@ -229,7 +252,6 @@
     if (c.mixedAlign) out.push({ key: 'mixed', text: 'Mixed align', title: 'Lines of this event are aligned differently', kind: 'warn' });
     if (c.shortWarn) out.push({ key: 'duration', text: `Short ${secs(c.duration)}s`, title: `Under ${DUR.shortWarn}s on screen (${c.duration.toFixed(3)}s)`, kind: 'warn' });
     if (c.longWarn) out.push({ key: 'duration', text: `Long ${secs(c.duration)}s`, title: `Over ${DUR.longWarn}s on screen (${c.duration.toFixed(3)}s)`, kind: 'warn' });
-    if (c.nearText) out.push({ key: 'nearText', text: `Near ${c.nearText.kind === 'on-screen text' ? 'text' : c.nearText.kind}`, title: `Close to ${c.nearText.text ? `the ${c.nearText.kind} “${c.nearText.text}”` : 'on-screen text'} (${formatVideoTC(c.nearText.in)} – ${formatVideoTC(c.nearText.out)}): about ${Math.round(c.nearText.gap)}% of the picture height apart`, kind: 'warn' });
     if (c.textHere) out.push({ key: 'textHere', text: 'Text here?', title: `A tester flagged on-screen text around ${formatVideoTC(c.textHere.in)} – ${formatVideoTC(c.textHere.out)}, but where it sits on the picture wasn't found: check the subtitle doesn't cover it`, kind: 'warn' });
     if (c.raisedNoText) out.push({ key: 'raisedNoText', text: 'Raised, no credit', title: `Raised or at the top, but there is no credit within ${RAISED_WINDOW} s and no other on-screen text at the time (from the video analysis)`, kind: 'warn' });
     if (c.cpsOver) out.push({ key: 'cps', text: `CPS ${c.cps.toFixed(1)}`, title: `Fast: ${c.cps.toFixed(1)} characters per second (limit ${CPS_LIMIT})`, kind: 'warn' });
@@ -270,12 +292,11 @@
       title: `Short: under ${DUR.shortWarn}s amber, under ${DUR.shortBad}s red · Long: over ${DUR.longWarn}s amber, over ${DUR.longBad}s red`,
       test: c => !!(c.tooShort || c.tooLong || c.shortWarn || c.longWarn) },
     { key: 'suspicious', label: 'Odd Chars', cls: 'f-issue', title: 'Invisible, control or replacement characters', test: c => !!c.hasSuspiciousChars },
-    { key: 'onText', get label() { const m = typeof marksNow === 'function' && marksNow(); return m && m.allText ? 'On text' : 'On credits'; }, cls: 'f-issue', title: 'Covers a credit or other on-screen text (from the video markers)', test: c => !!c.onText },
+    { key: 'onText', get label() { const m = typeof marksNow === 'function' && marksNow(); return m && m.allText ? 'On text' : 'On credits'; }, cls: 'f-issue', title: `Over a credit or other on-screen text, or less than ${TEXT_MARGIN_PX} px from it at 1080p (from the video markers)`, test: c => !!c.onText },
     { key: 'overBlack', label: 'Over black', cls: 'f-issue', title: 'Runs across a commercial black (from the video analysis)', test: c => !!c.overBlack },
     { key: 'pastEnd', label: 'Past end', cls: 'f-issue', title: 'Still on screen after the video ends', test: c => !!c.pastEnd },
     { key: 'cps', get label() { return `CPS > ${CPS_LIMIT}`; }, cls: 'f-warn', get title() { return `Over ${CPS_LIMIT} characters per second`; }, test: c => !!c.cpsOver },
     { key: 'mixed', label: 'Mixed align', cls: 'f-warn', title: 'Lines of one event aligned differently', test: c => !!c.mixedAlign },
-    { key: 'nearText', get label() { const m = typeof marksNow === 'function' && marksNow(); return m && m.allText ? 'Near text' : 'Near credits'; }, cls: 'f-warn', title: `Within ${NEAR_PCT}% of the picture height of a credit or other on-screen text`, test: c => !!c.nearText },
     { key: 'textHere', label: 'Text, place unknown', cls: 'f-warn', title: 'A tester flagged on-screen text at the time, but its place on the picture wasn\'t found', test: c => !!c.textHere },
     { key: 'raisedNoText', label: 'Raised, no credit', cls: 'f-warn', title: `Raised or at the top, with no credit within ${RAISED_WINDOW} s and no on-screen text at the time`, test: c => !!c.raisedNoText },
     { key: 'gaps', label: 'Gaps', cls: 'f-warn', title: '1-frame gaps (the subtitle blinks off for a frame)', test: c => !!c.gapWarn },
