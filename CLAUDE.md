@@ -75,7 +75,9 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
   Raised for no reason. Each filter in FILTERS (cueinfo.js) has `short`, `desc` (what it finds, **no values**: "more
   lines than allowed"), `group` (red / amber / other), `needs` (markers / flags): desc = button tooltip, tooltip of
   its name on the Clean line, and Help ▸ Subtitle checks ▸ Filters (`#helpFilters`, built from FILTERS). Filters that
-  need markers never show without them (no button, not on the Clean line). Event tooltips can give values.
+  need markers never show without them (no button, not on the Clean line); with markers, the checks they cover are on
+  the Clean line when they find nothing (`marks().has` {text, blacks, flags}). Event tooltips: "Overlaps" / "Very close to
+  on-screen text (in – out)" (no px, user's wish).
 - Limits (Lines 2–4, CPS 3–40 default 25 amber only, CPL 10–60): plain blue values, drag or click-to-type.
   Saved limits carry `v: 2`; older saved ones keep CPL / lines but CPS restarts at 25.
 - Duration (seconds, same at any frame rate; `DUR` in cueinfo.js): amber under 0.65 s or over 7 s, red under 0.45 s or
