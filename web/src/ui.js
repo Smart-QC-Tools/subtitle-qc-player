@@ -415,7 +415,7 @@ function renderLangFilter(list) {
 function cueChecksHtml(c) {
   if (!c) return '<span class="muted">—</span>';
   const items = [['cps', 'S', `Over ${CueCheck.CPS_LIMIT} characters per second`], ['chars', 'C', `Over ${CueCheck.CHAR_LIMIT} characters on a line`], ['lines', 'L', `${CueCheck.LINE_COUNT_THRESHOLD}+ lines`],
-    ['overlap', 'O', 'Overlapping cues'], ['duration', 'D', `Under ${CueCheck.DUR.shortWarn}s or over ${CueCheck.DUR.longWarn}s on screen (red under ${CueCheck.DUR.shortBad}s / over ${CueCheck.DUR.longBad}s)`],
+    ['overlap', 'O', 'Timing overlaps'], ['duration', 'D', `Under ${CueCheck.DUR.shortWarn}s or over ${CueCheck.DUR.longWarn}s on screen (red under ${CueCheck.DUR.shortBad}s / over ${CueCheck.DUR.longBad}s)`],
     ['odd', '#', 'Invisible / odd characters'], ['mixed', 'M', 'Lines aligned differently within an event'],
     ['gaps', 'G', '1-frame gaps (the subtitle blinks off for a frame)'],
     ['raised', '↑', 'Raised'], ['side', '↔', 'Left / right-aligned']]

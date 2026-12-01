@@ -17,6 +17,7 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
 
 ## Branches, versions, releases
 - `main`: stable line (1.0.x). `APP_VERSION` in `web/src/config.js` (1.0.0 on main / release, 1.1.0 on video-analysis).
+- Since 2026-12-01 the user wants every commit on all versions: main, video-analysis and release/1.0.0 (stable flow below).
 - `release/1.0.0`: permanent stable 1.0.0 → release `v1.0.0`; every push there rebuilds v1.0.0 in place (same links).
   Stable fix flow: commit on main, push main (no build), merge main into video-analysis (preview build), cherry-pick
   onto release/1.0.0 (drop CLAUDE.md, which that branch doesn't have) and push (v1.0.0 build). One build per version.
@@ -70,6 +71,11 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
 - Filter bar: buttons only for checks with hits, no dots; selected = soft steel fill, same size as unselected;
   count as a badge; "All issues" (red + amber, not placement/top) first with a divider; zero-hit checks on a
   "✓ Clean: …" line. Mixed align is amber. No "Critical" filter.
+  Names (user, 2026-12-01): Timing overlap, Text overlap, Outside video, Over black (amber), Possible text overlap,
+  Raised for no reason. Each filter in FILTERS (cueinfo.js) has `short`, `desc` (what it finds, **no values**: "more
+  lines than allowed"), `group` (red / amber / other), `needs` (markers / flags): desc = button tooltip, tooltip of
+  its name on the Clean line, and Help ▸ Subtitle checks ▸ Filters (`#helpFilters`, built from FILTERS). Filters that
+  need markers never show without them (no button, not on the Clean line). Event tooltips can give values.
 - Limits (Lines 2–4, CPS 3–40 default 25 amber only, CPL 10–60): plain blue values, drag or click-to-type.
   Saved limits carry `v: 2`; older saved ones keep CPL / lines but CPS restarts at 25.
 - Duration (seconds, same at any frame rate; `DUR` in cueinfo.js): amber under 0.65 s or over 7 s, red under 0.45 s or
@@ -85,7 +91,7 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
   selected (type over it), with "Invalid value" just above it (`fieldTip`, `.field-tip`); Tab / clicking away with a bad
   entry: the old value comes back at once, no note. The playhead timecode (go-to box) behaves the same way.
 - Keys: ←/→ frame, Shift + ←/→ ±5 min (no ±5 s any more), Shift + ↑/↓ start / end of the video (⌥ + arrows: nothing),
-  ↑/↓ previous / next event. "Past end" (red, its own filter): event still on screen after the video's last frame
+  ↑/↓ previous / next event. "Outside video" (red, its own filter; was "Past end"): event still on screen after the video's last frame
   (QC page only; `requalify()` re-checks when the video's length or the offset changes).
 - Waveform bar: background `#1b4560`, blue-grey top/bottom lines `#4f7393`, light smoothing, no scanlines,
   no colour coding of events. Zoom 10 s – 1.5 min (default 1 min); playing pages the view at 97%, playhead lands at 5%; Ctrl/⌘+scroll anywhere over the player
@@ -158,11 +164,11 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
   (index `#ff5c5c`, min 3 px; waveform see-through .78). Hover label on the index adds "Credits 0:50 – 2:31" /
   "Commercial black". Help explains the colours. `Player.setAnalysisMarks(Analysis.marks(r))` from ui.js
   renderLibrary (only for the video in the player; carries cards with boxes, blacks, scannedTo), re-checks events.
-  Checks (cueinfo.js `analysisChecks`, only with analysis results): red "On credit/title/text" = the subtitle box
+  Checks (cueinfo.js `analysisChecks`, only with analysis results): red "Text overlap" = the subtitle box
   (`subBox`) overlaps a card's box, or is less than **96 px at 1080p** from it (8.9% of the height up / down, 5% of the
   width to the side; user's rule 2026-12-01, `TEXT_MARGIN_PX`), while both are on screen (±0.2 s); the tooltip gives
-  the distance ("About 78 px from…"). No "Near text" any more (merged into On text). Red "Over black" (runs across
-  a commercial black), amber "Raised, no credit" (raised or top, no credit/title within 20 s and no on-screen text
+  the distance ("About 78 px from…"). No "Near text" any more (merged into it). Amber "Over black" (runs across
+  a commercial black), amber "Raised for no reason" (raised or top, no credit/title within 20 s and no on-screen text
   at the time, inside the scanned range).
   Subtitle box = where the player draws it: the player draws subtitles in the picture minus 5% on every side
   (SAFE in tools_make_player.py) at 75% of the file's size (SUB_SCALE), so the file's region % map to 5 + 0.9 × %;
@@ -209,7 +215,7 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
     files…"; matched by the media name inside, else episode (R0 flags ↔ R1 video). Every flag kept: the on-screen text
     analysis is run first if missing; the piece that began last before the flag (≤ 4 s) is taken, left-out pieces
     count when flagged; else `TextDetect.at` looks at that moment (findTextAt, no leaving out, in/out ±15 s); else
-    "position not found" = flag −1 s … +3 s, whole picture → amber "Text, place unknown" on the QC page. Stored as
+    "position not found" = flag −1 s … +3 s, whole picture → amber "Possible text overlap" on the QC page. Stored as
     `flags` {source{name,format,count,sum}, pieces[{in,out,box,height,from,flags[]}], unknown[{t,in,out}]}; QC counts
     flag pieces with on-screen text (user's choice).
   - **Markers reading is shared with 1.0.0** (2026-11-25): `web/src/markers.js` (`Markers`: places, readers, matching,
@@ -219,7 +225,7 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
     without markers (checked against the old 1.0.0 build: same filters, same Clean line). Keep these files identical on
     both lines; merges main → video-analysis conflict in build.py / template.html (keep video-analysis's) and can leave
     Bridge's `case "markersRead"` twice (remove one).
-  - QC checks with text markers: `m.allText` → filter "On text", any text counts for "Raised, no credit".
+  - QC checks with text markers: `m.allText` → filter "Text overlap", any text counts for "Raised for no reason".
   - Headless testing: OPFS folders (http://localhost) + `Analysis._useFolder`; headless Chromium crashes storing OPFS
     handles in IndexedDB, so tests stub HandleStore (real Chrome is fine with picked folders).
 - Version: this branch is 1.1.0 (`APP_VERSION`); main / release stay 1.0.0 until it's merged.
