@@ -5,8 +5,14 @@ const Store = {
   set(k, v) { if (typeof NATIVE !== 'undefined' && NATIVE) return Native.Settings.set(k, v); try { localStorage.setItem('slc:' + k, v); } catch (e) { /* storage unavailable */ } },
   del(k) { if (typeof NATIVE !== 'undefined' && NATIVE) return Native.Settings.del(k); try { localStorage.removeItem('slc:' + k); } catch (e) {} },
 };
+// Which browser this is (the web version): what it plays is known in advance only for Chrome / Edge.
+const BROWSER = (typeof NATIVE !== 'undefined' && NATIVE) ? 'app' : (() => {
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  return /Edg\//.test(ua) ? 'Edge' : /Chrome|Chromium|CriOS/.test(ua) ? 'Chrome' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : 'This browser';
+})();
+const CHROMIUM = BROWSER === 'Chrome' || BROWSER === 'Edge';
 // What to call the video player in messages.
-const PLAYER_NAME = (typeof NATIVE !== 'undefined' && NATIVE) ? 'This app' : 'Chrome';
+const PLAYER_NAME = BROWSER === 'app' ? 'This app' : BROWSER;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = s => document.querySelector(s);
 
