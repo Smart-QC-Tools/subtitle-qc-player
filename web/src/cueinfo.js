@@ -241,7 +241,7 @@
     else if (c.tooLong) add('duration', `Long ${secs(c.duration)}s`, `Over ${DUR.longBad}s on screen (${c.duration.toFixed(3)}s)`);
     if (c.hasSuspiciousChars) add('suspicious', 'Odd char', 'Contains an invisible / control / replacement character');
     if (c.onText) { const t = c.onText, what = t.text ? `the ${t.kind} “${t.text}”` : 'on-screen text', when = `(${formatVideoTC(t.in)} – ${formatVideoTC(t.out)})`;
-      add('onText', 'Text overlap', t.px ? `About ${t.px} px from ${what} ${when}, at 1080p: under ${TEXT_MARGIN_PX} px counts as on it` : `Covers ${what} ${when}`); }
+      add('onText', 'Text overlap', `${t.px ? 'Very close to' : 'Overlaps'} ${what} ${when}`); }
     if (c.pastEnd) add('pastEnd', 'Outside video', `Still on screen after the video ends (the event ends ${formatVideoTC(c.end)}, the video at ${formatVideoTC(c.videoEnd)})`);
     return out;
   }

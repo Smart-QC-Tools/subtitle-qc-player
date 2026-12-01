@@ -432,11 +432,15 @@
     const chips = [...bar.querySelectorAll('.filter-chip')];
     const clean = [];
     let shown = 0;
+    // with video markers, their checks are listed as clean too (only the ones the markers cover)
+    const m = typeof marksNow === 'function' && marksNow(), has = (m && m.has) || {};
+    const cleanKeys = [...FB_CLEAN, ...(has.text ? ['onText'] : []), ...(has.blacks ? ['overBlack'] : []), ...(has.flags ? ['textHere'] : []),
+      ...(has.text && m.scannedTo ? ['raisedNoText'] : [])];
     for (const b of chips) {
       const n = +b.dataset.count, k = b.dataset.key;
       if (n || k === current) { shown++; continue; }
       b.remove();
-      const f = FB_CLEAN.includes(k) && FILTERS.find(x => x.key === k);
+      const f = cleanKeys.includes(k) && FILTERS.find(x => x.key === k);
       if (f) clean.push(f);
     }
     const all = bar.querySelector('.filter-chip[data-key="issues"]');
