@@ -98,6 +98,8 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
 - Waveform bar: background `#1b4560`, blue-grey top/bottom lines `#4f7393`, light smoothing, no scanlines,
   no colour coding of events. Zoom 10 s – 1.5 min (default 1 min); playing pages the view at 97%, playhead lands at 5%; Ctrl/⌘+scroll anywhere over the player
   column zooms; browser zoom blocked elsewhere on the QC page.
+- Video list (QC page): an "A" tag (grey, right of the row) on videos with video markers; hover = "Analysed for on-screen text
+  and commercial blacks" (+ "(from <proxy>)"), `Markers.summary` (user, 2026-12-01). On 1.0.0 too (only shows with markers).
 - Index bar under it: 18px, `#101216`, subtitle coverage blocks (2px min, gaps <3px closed), view box with
   22%/34% fill, no playhead, no times, hover readout (also over the view box; the cursor there is a grab hand).
 - Subtitle info under the player: off by default, toggled by a text button "Show subtitle info" (top right;
