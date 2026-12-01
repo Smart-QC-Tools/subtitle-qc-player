@@ -49,12 +49,22 @@
       const hit = memCache.get(k) || await WaveDB.get(k);
       if (hit && wf.file === file) { useWave(hit); return; }
     }
-    let worker;
-    try { worker = NATIVE ? Native.waveWorker() : new Worker(URL.createObjectURL(new Blob([WAVE_WORKER_SRC], { type: 'text/javascript' }))); }
-    catch (e) { wf.state = 'error'; wf.msg = 'Waveform unavailable (background worker blocked).'; tlDirty = true; return; }
+    let worker = forcedWorker; forcedWorker = null;
+    if (!worker) try { worker = NATIVE ? Native.waveWorker() : new Worker(URL.createObjectURL(new Blob([WAVE_WORKER_SRC], { type: 'text/javascript' }))); }
+    catch (e) { worker = null; }
+    // Safari can refuse a background worker on a page opened from disk: read the audio on the page itself instead.
+    if (!worker && !NATIVE) worker = inlineWaveWorker();
+    if (!worker) { wf.state = 'error'; wf.msg = 'Waveform unavailable (background worker blocked).'; tlDirty = true; return; }
     wf.worker = worker;
+    let heard = false;
+    const fallBack = () => {
+      if (heard || wf.worker !== worker || NATIVE || worker.inline) return;
+      worker.terminate(); startWaveformWith(file, inlineWaveWorker());
+    };
+    if (!NATIVE && !worker.inline) setTimeout(fallBack, 8000);   // a worker that never answers
     worker.onmessage = (ev) => {
       if (wf.worker !== worker) return;
+      heard = true;
       const m = ev.data;
       if (m.type === 'info') {
         Object.assign(wf, { duration: m.duration, total: m.total, sel: m.sel, codec: m.codec });
@@ -75,8 +85,24 @@
         wf.state = 'error'; wf.msg = 'Waveform unavailable: ' + m.message; tlDirty = true; worker.terminate(); wf.worker = null;
       }
     };
-    worker.onerror = (e) => { if (wf.worker === worker) { wf.state = 'error'; wf.msg = 'Waveform unavailable: ' + (e.message || 'worker error'); tlDirty = true; } };
+    worker.onerror = (e) => {
+      if (wf.worker !== worker) return;
+      if (!heard && !NATIVE && !worker.inline) { fallBack(); return; }
+      wf.state = 'error'; wf.msg = 'Waveform unavailable: ' + (e.message || 'worker error'); tlDirty = true;
+    };
     worker.postMessage({ file, prefs: prefsFor() });
+  }
+  function startWaveformWith(file, w) { forcedWorker = w; startWaveform(file); }
+  let forcedWorker = null;
+  // The waveform reader run on the page (same code as the worker, same messages).
+  function inlineWaveWorker() {
+    let dead = false;
+    const w = { inline: true, onmessage: null, onerror: null, terminate() { dead = true; } };
+    let handler;
+    try { handler = new Function('postMessage', 'var onmessage;\n' + WAVE_WORKER_SRC + '\n;return onmessage;')(m => { if (!dead && w.onmessage) w.onmessage({ data: m }); }); }
+    catch (e) { return null; }
+    w.postMessage = m => { setTimeout(() => { if (!dead) handler({ data: m }); }, 0); };
+    return w;
   }
   function useWave(entry) {
     Object.assign(wf, { peaks: entry.peaks, rms: entry.rms, duration: entry.duration, total: entry.total, sel: entry.sel, codec: entry.codec, state: 'ready', msg: '' });
