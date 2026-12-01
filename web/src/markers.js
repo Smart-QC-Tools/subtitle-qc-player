@@ -103,6 +103,14 @@ const Markers = (() => {
     const bits = [m.r.text && 'on-screen text', m.r.flags && 'flags', m.r.blacks && 'blacks', m.r.credits && 'credits'].filter(Boolean);
     return bits.join(', ') + (m.from ? ` (from ${m.from})` : '');
   }
+  // For the video list's "A" tag: what the video was analysed for, or null.
+  async function summary(v) {
+    const m = await match(v);
+    if (!m) return null;
+    const bits = [m.r.text && 'on-screen text', m.r.flags && 'text flagged by a tester', m.r.blacks && 'commercial blacks', m.r.credits && 'credits'].filter(Boolean);
+    const list = bits.length > 1 ? bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1] : bits[0] || 'video markers';
+    return `Analysed for ${list}` + (m.from ? ` (from ${m.from})` : '');
+  }
   // The QC page's analysis line: Allow (permission for a remembered folder) or Link markers folder….
   async function qcActions(el) {
     if (!el) return;
@@ -158,5 +166,5 @@ const Markers = (() => {
     const has = { text: !!(text || r.credits), blacks: !!r.blacks, flags: !!r.flags };
     return spans.length || blacks.length || r.credits || text || r.blacks ? { video: null, credits: spans, label: text ? 'On-screen text' : 'Credits', allText: !!text, blacks, cards, unknown, scannedTo, has } : null;
   }
-  return { FORMAT, VERSION, MARKERS_DIR, SUFFIX, DELIVERY, markersPathFor, parse, readDirHandle, readNative, forVideo, statusLine, qcActions, marks, quiet };
+  return { FORMAT, VERSION, MARKERS_DIR, SUFFIX, DELIVERY, markersPathFor, parse, readDirHandle, readNative, forVideo, statusLine, summary, qcActions, marks, quiet };
 })();

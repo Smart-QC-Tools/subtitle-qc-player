@@ -521,6 +521,11 @@ function renderLibrary() {
   }).join('');
   if (state.ignoredVideos.length) vl.innerHTML += `<details class="ign"${state.ignOpen ? ' open' : ''}><summary>Ignored (${state.ignoredVideos.length}): audio files, dubcards, short clips</summary>${state.ignoredVideos.map(v => `
     <div class="li ignored" data-ign="${esc(v.name)}"><div class="li-s">${esc(v.name)}</div><div class="li-n muted">${esc(v.reason)} · <button class="mini incl" data-n="${esc(v.name)}">Include</button></div></div>`).join('')}</details>`;
+  // "A": analysed (video markers found for it); hover says what for
+  for (const v of vids) Markers.summary(v).then(t => {
+    const line = t && vl.querySelector(`.vrow[data-v="${CSS.escape(v.name)}"] .vline`);
+    if (line && !line.querySelector('.atag')) line.insertAdjacentHTML('beforeend', `<span class="atag" title="${esc(t)}">A</span>`);
+  }).catch(() => {});
   const selRow = vl.querySelector('.vrow.sel');
   if (selRow) { const lt = vl.getBoundingClientRect(), rt = selRow.getBoundingClientRect(); if (rt.top < lt.top || rt.bottom > lt.bottom) selRow.scrollIntoView({ block: 'nearest' }); }
 
