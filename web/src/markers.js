@@ -43,8 +43,22 @@ const Markers = (() => {
   // Read once per videos folder; found by name, or by episode when the length agrees within a second.
   let qc = { key: null, results: [], ask: null, links: [] };
   const sameLen = (a, b) => a == null || b == null || Math.abs(a - b) <= 1;
+  // Without folder access (Safari, or a folder given as files): markers that came with the videos folder, and
+  // folders linked by hand in this visit.
+  const fileLinks = new Map();   // videos folder name -> markers read from a linked folder
+  async function readFiles(files) {
+    const out = [];
+    for (const f of files || []) if (f.name.toLowerCase().endsWith(SUFFIX)) { const r = parse(await f.text().catch(() => '')); if (r) out.push(r); }
+    return out;
+  }
   async function qcResults() {
     const vh = state.vidHandle;
+    if (!vh && !NATIVE && state.vidFolder) {
+      const linked = fileLinks.get(state.vidFolder) || [], own = state.markerFiles || [];
+      const key = 'files:' + state.vidFolder + ':' + own.length + ':' + linked.length;
+      if (qc.key === key) return qc;
+      return qc = { key, results: [...await readFiles(own), ...linked], ask: null };
+    }
     if (!vh) return qc = { key: null, results: [], ask: null };
     const key = NATIVE ? vh.path : vh;
     if (qc.key === key && qc.results) return qc;
@@ -130,7 +144,19 @@ const Markers = (() => {
     l.onclick = linkMarkers; el.appendChild(l);
   }
   async function linkMarkers() {
-    const vh = state.vidHandle; if (!vh) return;
+    const vh = state.vidHandle;
+    if (!NATIVE && (!vh || !window.showDirectoryPicker)) {
+      // no folder access (Safari): pick the folder as files; kept for this visit
+      const inp = document.createElement('input'); inp.type = 'file'; inp.webkitdirectory = true; inp.multiple = true;
+      inp.onchange = async () => {
+        const found = await readFiles([...inp.files]);
+        fileLinks.set(state.vidFolder, found);
+        qc.key = null; window.dispatchEvent(new CustomEvent('analysis-updated', { detail: {} }));
+      };
+      inp.click();
+      return;
+    }
+    if (!vh) return;
     if (NATIVE) {
       const d = await Native.pickFolder('markers', ''); if (!d) return;
       Store.set('markersLink:' + vh.path, /\/VideoMarkers\/?$/.test(d.path) ? d.path : d.path.replace(/\/+$/, '') + '/' + MARKERS_DIR);
