@@ -535,6 +535,7 @@ body.ev-expanded .ev-detail{display:flex;flex-direction:column;justify-content:c
 .ev-detail .neutral{color:#aab0ba}
 .evd-tags{display:inline-flex;gap:5px;margin-left:-8px}
 .evd-tags .qtag{margin:0}
+#helpFilters{padding-left:18px}#helpFilters .hf-head{list-style:none;margin:12px 0 4px -18px}#helpFilters .hf-head:first-child{margin-top:2px}#helpFilters .muted{color:#8a9099}.hf-note{margin:0 0 6px;color:#aab0ba}
 </style>
 </head>
 <body>
@@ -677,7 +678,7 @@ body.ev-expanded .ev-detail{display:flex;flex-direction:column;justify-content:c
           <ul>
             <li>Press or drag on the bar to move the playhead. Click a subtitle block to select that event in the table.</li>
             <li>The index underneath shows the whole video: where the subtitles are, and a box for the part shown in the bar above. Click anywhere on it to jump there (drag to scrub); drag the box to look around without moving the playhead.</li>
-            <li>When markers from Video Analysis (in Smart QC Tools) are found for the video (a VideoMarkers folder beside the delivery folder or inside the videos' folder), on-screen text is marked with a thin <span style="color:#f2d675">yellow line</span> along the top of the waveform bar and the bottom of the index, and commercial blacks in <span style="color:#ff5c5c">red</span>. Subtitles over the text, or less than 96 px from it (at 1080p, up / down or to the side, as this player draws them), are flagged <b>On text</b>; across a black, <b>Over black</b>. Without markers, nothing changes.</li>
+            <li>When markers from Video Analysis (in Smart QC Tools) are found for the video (a VideoMarkers folder beside the delivery folder or inside the videos' folder), on-screen text is marked with a thin <span style="color:#f2d675">yellow line</span> along the top of the waveform bar and the bottom of the index, and commercial blacks in <span style="color:#ff5c5c">red</span>. Subtitles over the text, or too close to it, are flagged <b>Text overlap</b>; across a black, <b>Over black</b>. Without markers, nothing changes.</li>
             <li>The bar shows between 10 seconds and 1½ minutes (1 minute to start with): ⌘ / Ctrl + scroll (or pinch) anywhere over the picture, the bar or the controls under it to zoom.</li>
             <li>The channel menu picks which audio channels are drawn. It doesn't change what you hear.</li>
           </ul>
@@ -691,12 +692,9 @@ body.ev-expanded .ev-detail{display:flex;flex-direction:column;justify-content:c
           </ul>
         </section>
         <section data-h="checks" hidden>
-          <h4>Colours</h4>
-          <ul>
-            <li><span class="qtag q-issue">Red</span> breaks a rule: over the line-length (CPL) limit, more lines than allowed, overlap, on screen under 0.45 s or over 10 s, odd (invisible / control) characters.</li>
-            <li><span class="qtag q-warn">Amber</span> worth a look: on screen under 0.65 s or over 7 s, reading speed over the CPS limit, lines of one event aligned differently, unusual placement (raised, or left / right-aligned), a 1-frame gap to the next event (the subtitle blinks off for a frame; back-to-back events with no gap are fine).</li>
-            <li><span class="qtag q-neutral">Grey</span> placed at the top.</li>
-          </ul>
+          <h4>Filters</h4>
+          <p class="hf-note">What each check finds. Hover a filter button, or a name on the Clean line, to see the same.</p>
+          <ul id="helpFilters"></ul>
           <h4>Event table</h4>
           <ul>
             <li>In / Out turn red where events overlap; Out turns amber before a 1-frame gap. Duration is seconds:frames (2:13s), or minutes:seconds:frames from a minute up (1:05:12m).</li>

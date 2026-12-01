@@ -426,8 +426,8 @@
 
   // ---- Filter bar: a button only for checks that found something (an active filter keeps its button even
   // when it drops to 0); the checks that found nothing are listed on one quiet line with a green tick.
-  const FB_SHORT = { chars: 'CPL', lines: 'Lines', overlap: 'Overlaps', duration: 'Duration', 
-    suspicious: 'Odd chars', mixed: 'Mixed align', cps: 'CPS', gaps: 'Gaps' };
+  // Checks listed as clean when they find nothing (the ones that need video markers or a video are left out).
+  const FB_CLEAN = ['chars', 'lines', 'overlap', 'duration', 'suspicious', 'mixed', 'cps', 'gaps'];
   function evDecorateFilters(bar, current) {
     const chips = [...bar.querySelectorAll('.filter-chip')];
     const clean = [];
@@ -436,7 +436,8 @@
       const n = +b.dataset.count, k = b.dataset.key;
       if (n || k === current) { shown++; continue; }
       b.remove();
-      if (FB_SHORT[k]) clean.push(FB_SHORT[k]);
+      const f = FB_CLEAN.includes(k) && FILTERS.find(x => x.key === k);
+      if (f) clean.push(f);
     }
     const all = bar.querySelector('.filter-chip[data-key="issues"]');
     if (all && all.nextElementSibling) { const d = document.createElement('span'); d.className = 'fb-div'; all.after(d); }
@@ -445,7 +446,7 @@
     const line = document.createElement('div');
     line.className = 'fb-clean';
     if (!shown && !searching) line.textContent = 'No issues found — all checks passed';
-    else line.innerHTML = '<b>' + (searching ? 'None in search:' : 'Clean:') + '</b> ' + clean.map(esc).join(' · ');
+    else line.innerHTML = '<b>' + (searching ? 'None in search:' : 'Clean:') + '</b> ' + clean.map(f => `<span title="${esc(f.desc)}">${esc(f.short)}</span>`).join(' · ');
     line.title = searching ? 'Checks with no hits among the events matching the search' : 'Checks that found nothing in this file';
     bar.appendChild(line);
   }
