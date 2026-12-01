@@ -154,7 +154,9 @@ const Markers = (() => {
     }
     const blacks = ((r.blacks && r.blacks.items) || []).filter(b => b.kind === 'commercial').map(b => [b.in, b.out]);
     const scannedTo = text ? (r.text && r.text.scannedTo) || (r.video && r.video.duration) : r.credits ? r.credits.scannedTo || (r.video && r.video.duration) : 0;
-    return spans.length || blacks.length || r.credits || text ? { video: null, credits: spans, label: text ? 'On-screen text' : 'Credits', allText: !!text, blacks, cards, unknown, scannedTo } : null;
+    // has: what was analysed (a check that ran and found nothing is listed as clean)
+    const has = { text: !!(text || r.credits), blacks: !!r.blacks, flags: !!r.flags };
+    return spans.length || blacks.length || r.credits || text || r.blacks ? { video: null, credits: spans, label: text ? 'On-screen text' : 'Credits', allText: !!text, blacks, cards, unknown, scannedTo, has } : null;
   }
   return { FORMAT, VERSION, MARKERS_DIR, SUFFIX, DELIVERY, markersPathFor, parse, readDirHandle, readNative, forVideo, statusLine, qcActions, marks, quiet };
 })();
