@@ -52,6 +52,9 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
   Without folder access (Safari has no showDirectoryPicker; folders come from webkitdirectory inputs): VideoMarkers/ inside
   the chosen videos folder is read from the picked files (`state.markerFiles`), Link markers folder… picks a folder as
   files (`fileLinks`, for the visit). Test as Safari with Playwright `userAgent` set to a Safari UA.
+  Waveform: if the background worker can't be created, errors before answering or is silent for 8 s, the same reader
+  runs on the page (`inlineWaveWorker`, timeline.js); Safari's empty "Audio" menu (2026-12-01) was most likely that.
+  Safari can't reopen last time's folders (no stored folder handles): no "Reopen" there.
 
 ## Testing habits
 - Test in headless Chromium with Playwright (`require('playwright')`, no install needed): load the built HTML,
@@ -194,6 +197,9 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
     while you QC (`#anaBtn` in the QC header = "Analysing 2 of 5…"). Mac: the button opens the analysis window; its Home
     posts `showHome` (main window to front, start screen). Self-test skips it (`window.__selftest`, `Home.hide()`).
     Home buttons (2026-11-26): icon only, 28 px, about 20 px from the window's left edge on both pages.
+    Web (2026-12-01): the app in use is remembered per tab (sessionStorage `sqt:app`: refresh returns to it, start screen
+    included) and for new tabs (Store `lastApp` = the last app *picked*; restoring a tab doesn't count). Mac: always the
+    start screen.
   - Markers: `VideoMarkers/<video name>.markers.json`, format `video-markers` v1 (old Subtitle QC Data dropped: nothing
     to keep). Place: beside the topmost delivery folder (Encodes/_Encodes/QC_PASS/QC_FAIL, `DELIVERY`), else in the
     video's folder (`markersPlace` web handles / `markersPathFor` Mac paths). Web analysis takes any folder and lists

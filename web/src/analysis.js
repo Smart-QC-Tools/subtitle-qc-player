@@ -315,7 +315,7 @@ const Analysis = (() => {
         </div>
       </div>`;
     document.body.appendChild(m);
-    $('#anaHome').onclick = () => { if (WINDOW) Native.post('showHome'); else Home.show(); };
+    $('#anaHome').onclick = () => { if (WINDOW) Native.post('showHome'); else Home.home(); };
     $('#anaHelp').onclick = () => alert('Results go in a VideoMarkers folder, one file per video, so anyone opening the episode can use them.\n\n• Videos in a delivery folder (Encodes, _Encodes, QC_PASS, QC_FAIL): VideoMarkers sits beside that folder, never inside it.\n• Other videos (proxies, for example): VideoMarkers is inside the videos\' own folder.\n\nMarkers count for the episode: a proxy\'s markers serve its encode, and the other way round, as long as the length agrees.');
     m.querySelectorAll('input[data-type]').forEach(cb => cb.onchange = () => { typeOn[cb.dataset.type] = cb.checked; Store.set('ana:t:' + cb.dataset.type, cb.checked ? '1' : '0'); render(); });
     $('#anaSetBtn').onclick = e => { e.stopPropagation(); const p = $('#anaSettings'); p.hidden = !p.hidden; if (!p.hidden) renderSettings(); };
@@ -841,18 +841,33 @@ const Home = (() => {
     document.documentElement.classList.add('home-on');
   }
   function hide() { const h = el(); if (h) h.hidden = true; document.documentElement.classList.remove('home-on'); }
-  function goQc() { hide(); Analysis.close(); }
-  function goAnalysis() { if (NATIVE) { Native.post('analysisOpen'); return; } hide(); Analysis.open(); }
+  // Web: the app in use is remembered per tab (a refresh comes back to it) and for the next new tab (the last one used).
+  const LAST = 'sqt:app';
+  function remember(app) {
+    if (NATIVE) return;
+    try { sessionStorage.setItem(LAST, app); } catch (e) { /* */ }
+    Store.set('lastApp', app);
+  }
+  function lastApp() { let a = null; try { a = sessionStorage.getItem(LAST); } catch (e) { /* */ } return a || Store.get('lastApp'); }
+  // (restoring a tab after a refresh isn't a new choice: it doesn't change what a new tab opens with)
+  function goQc(restore) { if (restore !== true) remember('qc'); hide(); Analysis.close(); }
+  function goAnalysis(restore) { if (NATIVE) { Native.post('analysisOpen'); return; } if (restore !== true) remember('analysis'); hide(); Analysis.open(); }
+  function goHome() { remember('home'); show(); }
   document.addEventListener('DOMContentLoaded', () => {
     const h = el(); if (!h) return;
-    document.getElementById('homeQc').onclick = goQc;
-    document.getElementById('homeAna').onclick = goAnalysis;
-    const hb = document.getElementById('homeBtn'); if (hb) hb.onclick = show;
-    const ab = document.getElementById('anaBtn'); if (ab) ab.onclick = () => { hide(); Analysis.open(); };
+    document.getElementById('homeQc').onclick = () => goQc();
+    document.getElementById('homeAna').onclick = () => goAnalysis();
+    const hb = document.getElementById('homeBtn'); if (hb) hb.onclick = goHome;
+    const ab = document.getElementById('anaBtn'); if (ab) ab.onclick = () => goAnalysis();
     if (NATIVE) Native.on('showHome', show);
     if (window.__analysisWindow || window.__selftest) return;
-    Promise.all([HandleStore.load('videos'), HandleStore.load('subs'), NATIVE ? null : HandleStore.load('analysis')]).then(show, show);
+    const start = () => {
+      const a = NATIVE ? null : lastApp();
+      if (a && !NATIVE) try { sessionStorage.setItem(LAST, a); } catch (e) { /* */ }   // this tab keeps it from now on
+      if (a === 'qc') goQc(true); else if (a === 'analysis') goAnalysis(true); else show();
+    };
+    Promise.all([HandleStore.load('videos'), HandleStore.load('subs'), NATIVE ? null : HandleStore.load('analysis')]).then(start, start);
     setTimeout(() => { if (window.__selftest) hide(); }, 0);   // the self-test drives the QC page
   });
-  return { show, hide };
+  return { show, hide, home: goHome };
 })();
