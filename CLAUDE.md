@@ -46,6 +46,13 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
 - Scaling: design size 1640×840, min zoom 0.8; web uses CSS zoom on <html>, Mac uses pageZoom.
 - Mac: `mac/Sources/*.swift` (MainView, Bridge, VideoController, Waveform, AppDelegate, SelfTest, …), `mac/build.sh`.
 
+- Browsers (2026-12-01): `BROWSER` / `CHROMIUM` / `PLAYER_NAME` in util.js. Codec playability (`codec.chrome`) is known in
+  advance only in Chrome / Edge (and the Mac app); elsewhere (Safari plays most ProRes, not every file) it is null until
+  the player tries the file, then checkPicture sets it either way (`qc-video-checked` re-renders the list's ⚠ and the note).
+  Without folder access (Safari has no showDirectoryPicker; folders come from webkitdirectory inputs): VideoMarkers/ inside
+  the chosen videos folder is read from the picked files (`state.markerFiles`), Link markers folder… picks a folder as
+  files (`fileLinks`, for the visit). Test as Safari with Playwright `userAgent` set to a Safari UA.
+
 ## Testing habits
 - Test in headless Chromium with Playwright (`require('playwright')`, no install needed): load the built HTML,
   `delete window.showDirectoryPicker`, `setInputFiles('#vidDirInput' / '#subDirInput', folder)`, click

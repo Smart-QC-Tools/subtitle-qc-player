@@ -124,6 +124,9 @@
     if (!video || currentVideoName !== file.name) return;
     if ((video.error || video.videoWidth === 0) && !(await fileReadable(file))) { showStageMsg(MOVED_MSG(file.name)); return; }
     video.classList.toggle('nopic', video.videoWidth === 0 || !!video.error);
+    // what this browser really does with the file (the list's ⚠ and the "can't show" note follow it)
+    const plays = !(video.videoWidth === 0 || video.error);
+    if (codec && !NATIVE && codec.chrome !== plays) { codec.chrome = plays; window.dispatchEvent(new CustomEvent('qc-video-checked')); }
     if (video.videoWidth === 0 || video.error) {
       const c = codec ? codec.name : 'unknown codec';
       if (NATIVE) {
@@ -131,8 +134,9 @@
         showStageMsg(`<b>This video can't be played</b> (${c}).${why}` + (codec && /DNx|MPEG-2|XDCAM/.test(codec.name) ? ' Installing Apple\'s free “Pro Video Formats” may add support for it.' : ''));
         return;
       }
-      showStageMsg(`<b>Chrome can't display the picture in this file</b> (${c}), so you only get audio. ` +
-        (codec && /ProRes|DNx/.test(codec.name) ? 'Safari on a Mac can usually play ProRes — open this page in Safari, or use an H.264/HEVC copy.' : 'Try an H.264 or HEVC copy of this video, or open this page in Safari.'));
+      showStageMsg(`<b>${PLAYER_NAME} can't display the picture in this file</b> (${c}), so you only get audio. ` +
+        (!CHROMIUM ? 'Try an H.264 or HEVC copy of this video, or the Mac app.'
+          : codec && /ProRes|DNx/.test(codec.name) ? 'Safari on a Mac can usually play ProRes — open this page in Safari, or use an H.264/HEVC copy.' : 'Try an H.264 or HEVC copy of this video, or open this page in Safari.'));
     } else showStageMsg('');
   }
   // A File from a folder that was moved, renamed or deleted in Finder can no longer be read.

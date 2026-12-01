@@ -40,7 +40,7 @@ const HandleStore = {
 async function useDir(kind, dir) {
   HandleStore.set(kind, dir);
   if (kind === 'subs') { state.subHandle = dir; state.subFolder = dir.name; await loadSubs(await listDir(dir, SUB_EXT)); }
-  else { state.vidHandle = dir; state.vidFolder = dir.name; await loadVideos(await listDir(dir, VIDEO_EXT)); }
+  else { state.vidHandle = dir; state.vidFolder = dir.name; state.markerFiles = null; await loadVideos(await listDir(dir, VIDEO_EXT)); }
 }
 async function pick(kind) {
   if (NATIVE) {
@@ -69,7 +69,12 @@ function onDirInput(kind, e) {
   if (!all.length) return;
   const top = all[0].webkitRelativePath.split('/')[0];
   if (kind === 'subs') { state.subFolder = top; state.subHandle = null; loadSubs(topLevel(all, SUB_EXT)); }
-  else { state.vidFolder = top; state.vidHandle = null; loadVideos(topLevel(all, VIDEO_EXT)); }
+  else {
+    state.vidFolder = top; state.vidHandle = null;
+    // without folder access (Safari): a VideoMarkers folder inside the chosen folder comes with the files
+    state.markerFiles = all.filter(f => /(^|\/)VideoMarkers\/[^/]+\.markers\.json$/i.test(f.webkitRelativePath));
+    loadVideos(topLevel(all, VIDEO_EXT));
+  }
   e.target.value = '';
 }
 async function onDrop(e) {
@@ -609,6 +614,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('qc-limits', () => { state.subs.forEach(countChecks); renderQC(); });
   $('#helpBtn').onclick = () => { $('#helpModal').hidden = false; };
   window.addEventListener('analysis-updated', () => renderAll());
+  window.addEventListener('qc-video-checked', () => renderAll());
   $('#helpClose').onclick = () => { $('#helpModal').hidden = true; };
   $('#helpModal').addEventListener('click', e => { if (e.target.id === 'helpModal') $('#helpModal').hidden = true; });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#helpModal').hidden = true; });

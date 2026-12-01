@@ -132,15 +132,16 @@ const TimecodeTrack = (() => {
     ap4h: ['ProRes 4444', false], ap4x: ['ProRes 4444 XQ', false], AVdn: ['DNxHD', false], AVdh: ['DNxHR', false],
     jpeg: ['Motion JPEG', false], mjpa: ['Motion JPEG', false], xdvc: ['XDCAM', false],
   };
-  // [name, playable in Chrome]
+  // [name, playable in Chrome]. `chrome` = plays here: true / false, or null = not known until the player tries it
+  // (other browsers than Chrome / Edge: Safari plays most ProRes, but not every file). The player sets it after a try.
   function codecInfo(fourcc) {
     if (!fourcc) return null;
     const app = typeof NATIVE !== 'undefined' && NATIVE;
     if (CODECS[fourcc]) {
       const name = CODECS[fourcc][0];
-      return { fourcc, name, chrome: app ? !/DNx|XDCAM|MPEG-2|Part 2/.test(name) : CODECS[fourcc][1] };
+      return { fourcc, name, chrome: app ? !/DNx|XDCAM|MPEG-2|Part 2/.test(name) : CHROMIUM ? CODECS[fourcc][1] : (CODECS[fourcc][1] || null) };
     }
-    if (/^xd5|^xdv|^mx[0-9]|^m2v/.test(fourcc)) return { fourcc, name: 'MPEG-2 / XDCAM', chrome: false };
+    if (/^xd5|^xdv|^mx[0-9]|^m2v/.test(fourcc)) return { fourcc, name: 'MPEG-2 / XDCAM', chrome: CHROMIUM || app ? false : null };
     return { fourcc, name: fourcc, chrome: null };
   }
   return { read, probe, framesToTC, codecInfo };
