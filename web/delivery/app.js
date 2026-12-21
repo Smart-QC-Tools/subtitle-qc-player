@@ -89,9 +89,10 @@ const FIELDS = [
   ['File and picture'],
   ['containers', 'Container', 'cks', ['MOV', 'MXF', 'MP4']],
   ['codecs', 'Codec', 'cks', ['ProRes 4444 XQ', 'ProRes 4444', 'ProRes 422 HQ', 'ProRes 422', 'H.264', 'HEVC', 'JPEG 2000']],
-  ['sizes', 'Picture size', 'cks', ['3840x2160', '4096x2160', '1920x1080']],
+  ['sizes', 'Picture size', 'cks', ['3840x2160', '4096x2160', '1920x1080', '1280x720', '720x486', '720x480', '720x576']],
   ['fps', 'Frame rate', 'cks', ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60']],
   ['scan', 'Scan', 'cks', ['Progressive', 'Interlaced']],
+  ['interlacedFps', 'Interlaced only at', 'cks', ['25', '29.97']],
   ['bits', 'Bit depth', 'cks', ['8', '10', '12'], 'ProRes files usually don’t state it, so MediaInfo can’t confirm it: they will show amber.'],
   ['minMbps', 'Lowest bit rate', 'num', 'Mbps'],
   ['startTC', 'Start timecode', 'text', 'e.g. 00:59:00:00'],
@@ -99,6 +100,7 @@ const FIELDS = [
   ['Color and HDR'],
   ['colors', 'Allowed', 'cks', Object.keys(COLORS)],
   ['colorsMaybe', 'Show in amber', 'cks', Object.keys(COLORS), 'Not clearly allowed: flagged as worth a look instead of wrong.'],
+  ['untagged', 'No color tags', 'tag'],
   ['mastering', 'Mastering display', 'sel'], ['masteringPrimaries', 'Mastering primaries', 'cks', ['Display P3', 'BT.2020', 'BT.709']], ['cll', 'MaxCLL / MaxFALL', 'sel'],
   ['Audio'],
   ['audioTracks', 'Track layout', 'area', 'L R C LFE Ls Rs\nL R', 'One line per track, channels in order. Example: 5.1, then stereo.'],
@@ -111,7 +113,7 @@ const FIELDS = [
 let editing = null;
 function openEditor(p) {
   editing = p; const lab = v => COLORS[v] ? COLORS[v].name : Check.nice(v).replace(/^(\d+)x(\d+)$/, '$1 × $2');
-  $('edT').textContent = p.id ? 'Edit profile' : 'New profile'; $('del').hidden = !p.id;
+  $('edT').textContent = p.id ? 'Edit profile' : 'New profile'; $('del').hidden = !p.id; $('expAll').hidden = mine.length < 2;
   $('edB').innerHTML = `<div class="r"><span>Client / platform</span><div><input type="text" id="e_client" list="e_clients" aria-label="Client / platform" placeholder="My profiles" value="${esc(p.client)}"><datalist id="e_clients">${clients().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div></div><div class="r"><span>Format</span><input type="text" id="e_name" aria-label="Format" value="${esc(p.name)}"></div>` + FIELDS.map(([k, label, type, opt, hint]) => {
     if (!label && !type) return `<h3>${k}</h3>`;
     const v = p[k], id = 'e_' + k, al = `aria-label="${esc(label)}"`; let h = '';
@@ -122,9 +124,10 @@ function openEditor(p) {
     if (type === 'csv') h = `<input type="text" id="${id}" ${al} placeholder="${opt}" value="${esc((v || []).join(', '))}">`;
     if (type === 'area') h = `<textarea id="${id}" ${al} rows="3" placeholder="${opt}">${esc(Array.isArray(v) ? v.join('\n') : v)}</textarea>`;
     if (type === 'sel') h = `<select id="${id}" ${al}>${[['', 'Amber if missing from a PQ file'], ['warn', 'Amber if missing'], ['required', 'Red if missing']].map(([a, b]) => `<option value="${a}" ${(v || '') === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+    if (type === 'tag') h = `<select id="${id}" ${al}>${[['', 'Red if missing'], ['warn', 'Amber if missing (common in older files)']].map(([a, b]) => `<option value="${a}" ${(v || '') === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
     if (type === 'mode') h = `<select id="${id}" ${al}>${[['exact', 'exactly these tracks, in this order'], ['any', 'the layouts allowed for any track']].map(([a, b]) => `<option value="${a}" ${(v || 'exact') === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
     return `<div class="r"><span>${label}</span><div>${h}${hint ? `<small>${hint}</small>` : ''}</div></div>`;
-  }).join('') + '<p class="dim">Leave everything in a row unticked or empty to skip that check.</p>';
+  }).join('') + '<p class="dim">Leave everything in a row unticked or empty to skip that check. Profiles are saved in this browser, on this computer only: export them to back them up or share them.</p>';
   $('ed').showModal(); $('e_name').select();
 }
 function readEditor() {
@@ -140,7 +143,9 @@ const saveMine = () => { if (!store.set('profiles', mine)) alert('This browser w
 $('save').onclick = () => { const p = readEditor(); if (p.id) mine = mine.map(x => x.id === p.id ? p : x); else { p.id = newId(); mine.push(p); } saveMine(); $('ed').close(); fillProfiles(p.id); };
 $('cancel').onclick = () => $('ed').close();
 $('del').onclick = () => { if (!confirm(`Delete “${title(editing)}”?`)) return; mine = mine.filter(x => x.id !== editing.id); saveMine(); $('ed').close(); fillProfiles((all().find(x => x.id !== 'none' && clientOf(x) === clientOf(editing)) || {}).id); };
-$('exp').onclick = () => { const p = readEditor(); delete p.id; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'delivery-check-profile', v: 1, profiles: [p] }, null, 2)], { type: 'application/json' })); a.download = title(p).replace(/\s*·\s*/g, ' - ').replace(/[\/\\:*?"<>|]+/g, '-') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+const exportProfiles = (ps, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'delivery-check-profile', v: 1, profiles: ps.map(({ id, ...p }) => p) }, null, 2)], { type: 'application/json' })); a.download = name.replace(/\s*·\s*/g, ' - ').replace(/[\/\\:*?"<>|]+/g, '-') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+$('exp').onclick = () => { const p = readEditor(); exportProfiles([p], title(p)); };
+$('expAll').onclick = () => exportProfiles(mine, 'Delivery Check profiles');
 $('imp').onclick = () => $('inJ').click();
 // Imported files are data from someone else: keep known fields of the expected type only.
 function cleanProfile(x) {

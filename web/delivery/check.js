@@ -3,7 +3,7 @@
 const Check = (() => {
   const NONE = 'not stated';
   const C = typeof COLORS !== 'undefined' ? COLORS : require('./profiles.js').COLORS;
-  const nice = v => ({ 'Display P3': 'P3 D65', 'BT.709': 'Rec.709', 'BT.2020': 'Rec.2020', 'BT.2020 non-constant': 'Rec.2020 non-constant' })[v] || v || NONE;
+  const nice = v => ({ 'Display P3': 'P3 D65', 'BT.709': 'Rec.709', 'BT.2020': 'Rec.2020', 'BT.2020 non-constant': 'Rec.2020 non-constant', 'BT.601': 'Rec.601', 'BT.601 NTSC': 'Rec.601 NTSC', 'BT.601 PAL': 'Rec.601 PAL' })[v] || v || NONE;
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1];
   const runs = a => { // [1,2,3,5] → "1–3, 5"
     const out = []; a.forEach(n => { const l = out[out.length - 1]; if (l && l[1] === n - 1) l[1] = n; else out.push([n, n]); });
@@ -23,6 +23,12 @@ const Check = (() => {
   const written = a => { const n = +a.Channels || 0, c = (a.ChannelLayout || '').trim().split(/\s+/).filter(Boolean); while (c.length < n) c.push('?'); return c; };
   const typed = s => s.replace(/[,;]+/g, ' ').trim().split(/\s+/).filter(Boolean);
   const norm = c => channels({ ChannelLayout: c.join(' ') });
+
+  // Different names for the same numbers: PAL's matrix is Rec.601's, and Rec.601's transfer curve is Rec.709's.
+  const SAME = { m: { 'BT.470 System B/G': 'BT.601' }, t: { 'BT.601': 'BT.709' } };
+  const plain = (k, v) => (SAME[k] && SAME[k][v]) || v;
+  // Shape on screen: '4:3', '16:9' or the number. SD's 720 columns include a few spare ones, hence the 3%.
+  const shape = v => { const d = v.Width * (+v.PixelAspectRatio || 1) / v.Height, n = [['4:3', 4 / 3], ['16:9', 16 / 9]].find(([, x]) => Math.abs(d / x - 1) < 0.03); return n ? n[0] : d.toFixed(2) + ':1'; };
 
   // The facts a profile can talk about, from MediaInfo's object output.
   function facts(mi) {
@@ -69,7 +75,15 @@ const Check = (() => {
       const mbps = v.BitRate ? v.BitRate / 1e6 : 0;
       if (p.minMbps) add('Video', 'Bit rate', mbps ? Math.round(mbps) + ' Mbps' : '', 'at least ' + p.minMbps + ' Mbps', !mbps ? 'warn' : mbps >= p.minMbps ? 'ok' : 'err');
       else add('Video', 'Bit rate', mbps ? Math.round(mbps) + ' Mbps' : '', '', 'info');
-      if (v.PixelAspectRatio && Math.abs(v.PixelAspectRatio - 1) > 0.001) add('Video', 'Pixel shape', String(v.PixelAspectRatio), '1 (square)', 'warn', 'The picture will be stretched on playback.');
+      // non-square pixels are normal in SD (and 1440 × 1080): what matters is that the picture ends up 4:3 or 16:9
+      const sd = +v.Height <= 576 && [704, 720].includes(+v.Width), odd = Math.abs((+v.PixelAspectRatio || 1) - 1) > 0.001, sh = shape(v);
+      if (sd || odd) { const ok = /^(4:3|16:9)$/.test(sh); add('Video', 'Shape on screen', sh + (odd ? ' (pixel shape ' + v.PixelAspectRatio + ')' : ' (square pixels)'), '4:3 or 16:9', ok ? 'ok' : 'warn', ok ? '' : sd && !odd ? 'SD pixels are not square: without the right pixel shape in the file, the picture is shown stretched.' : 'The picture may be shown stretched.'); }
+      if (v.ScanType === 'Interlaced' || v.ScanType === 'MBAFF') {
+        add('Video', 'Field order', { TFF: 'top field first', BFF: 'bottom field first' }[v.ScanOrder] || v.ScanOrder, 'stated', v.ScanOrder ? 'ok' : 'warn', v.ScanOrder ? '' : 'Without it, motion can judder back and forth.');
+        const il = p.interlacedFps || [];
+        if (il.length) add('Video', 'Interlaced', 'at ' + f.fps + ' fps', 'only at ' + list(il) + ' fps', il.includes(f.fps) ? 'ok' : 'err', il.includes(f.fps) ? '' : 'Other frame rates have to be progressive.');
+        else if (/^(23\.976|24)$/.test(f.fps)) add('Video', 'Interlaced at ' + f.fps + ' fps', 'interlaced', 'progressive', 'warn', '24-frame material should be progressive.');
+      }
       if (p.startTC) add('Video', 'Start timecode', f.tc, p.startTC, f.tc ? (f.tc.replace(/;/g, ':') === p.startTC.replace(/;/g, ':') ? 'ok' : 'err') : 'warn', f.tc ? '' : 'The file has no timecode track that could be read.');
       else add('Video', 'Start timecode', f.tc, '', 'info');
       color(f, p, add);
@@ -82,21 +96,22 @@ const Check = (() => {
   function color(f, p, add) {
     const v = f.v, A = 'Color', got = { p: v.colour_primaries, t: v.transfer_characteristics, m: v.matrix_coefficients };
     const L = { p: 'Color primaries', t: 'Transfer', m: 'Color matrix' };
-    const same = c => ['p', 't', 'm'].filter(k => c[k] === got[k]).length;
+    const same = c => ['p', 't', 'm'].filter(k => c[k] === plain(k, got[k])).length;
+    const close = c => same(c) + (c.lines && c.lines.includes(+v.Height) ? 0.5 : 0);   // (NTSC or PAL by the picture's lines)
     const sets = (p.colors || []).map(k => C[k]).filter(Boolean), maybe = (p.colorsMaybe || []).map(k => C[k]).filter(Boolean);
     const untagged = 'Not tagged: players and ingest systems will guess.';
     if (sets.length) {
       const pass = sets.some(c => same(c) === 3), soft = !pass && maybe.some(c => same(c) === 3);
       // compare with the allowed combination that is closest; on a tie, the profile's first
-      const best = sets.reduce((a, b) => same(b) > same(a) ? b : a);
+      const best = sets.reduce((a, b) => close(b) > close(a) ? b : a);
       for (const k of ['p', 't', 'm']) {
-        const ok = got[k] === best[k];
+        const ok = plain(k, got[k]) === best[k];
         let why = '';
         if (!ok) why = !got[k] ? untagged : soft ? 'The published spec doesn’t clearly rule this out. Ask the platform, or deliver ' + nice(best[k]) + '.' :
           k === 'm' ? 'Primaries, transfer and matrix have to match as a set. Re-export with the right output color space: changing only the tag shifts the colors, unless the picture was really encoded with that matrix.' :
           k === 'p' && best.p === 'BT.2020' && got.p === 'Display P3' ? 'P3 colors are fine inside a Rec.2020 file, but they must be converted into it: a re-export (Rec.2020, gamut limited to P3 D65), not a new tag.' :
           'A re-export with the right output color space, not just a new tag.';
-        add(A, L[k], nice(got[k]), nice(best[k]), ok ? 'ok' : soft ? 'warn' : 'err', why);
+        add(A, L[k], nice(got[k]), nice(best[k]), ok ? 'ok' : soft || (!got[k] && p.untagged === 'warn') ? 'warn' : 'err', why);
       }
     } else {
       for (const k of ['p', 't', 'm']) add(A, L[k], nice(got[k]), '', got[k] ? 'info' : 'warn', got[k] ? '' : untagged);
@@ -110,7 +125,8 @@ const Check = (() => {
     }
     const hdr = got.t === 'PQ', want = p.mastering || (hdr ? 'warn' : ''), cw = p.cll || (hdr ? 'warn' : '');
     const lum = v.MasteringDisplay_Luminance, mp = v.MasteringDisplay_ColorPrimaries;
-    if (want || lum) add(A, 'Mastering display', lum && lum.replace(/cd\/m2/g, 'nits'), want ? 'present' : '', lum ? (want ? 'ok' : 'info') : want === 'required' ? 'err' : 'warn', lum ? '' : 'HDR10 metadata (SMPTE ST 2086) is missing from the file.');
+    if (lum && got.t && !hdr && got.t !== 'HLG') add(A, 'HDR data in an SDR file', 'mastering display data', 'none', 'warn', 'Left over from an HDR version, or the transfer tag is wrong.');
+    else if (want || lum) add(A, 'Mastering display', lum && lum.replace(/cd\/m2/g, 'nits'), want ? 'present' : '', lum ? (want ? 'ok' : 'info') : want === 'required' ? 'err' : 'warn', lum ? '' : 'HDR10 metadata (SMPTE ST 2086) is missing from the file.');
     if (mp || (lum && p.masteringPrimaries && p.masteringPrimaries.length)) {
       const al = p.masteringPrimaries || [], ok = !al.length || al.includes(mp);
       add(A, 'Mastering primaries', nice(mp), al.length ? list(al.map(nice)) : '', al.length ? (ok ? 'ok' : 'err') : 'info');
@@ -189,7 +205,7 @@ const Check = (() => {
     const size = +g.FileSize, dur = +(v.Duration || g.Duration), unit = size >= 1e12 ? [1e12, 'TB'] : size >= 1e9 ? [1e9, 'GB'] : [1e6, 'MB'];
     out.push(['File', [j([f.container, dur && secs(dur) + ' long', size && (size / unit[0]).toFixed(size / unit[0] < 100 ? 1 : 0) + ' ' + unit[1], f.tc && 'starts at ' + f.tc])]]);
     if (f.v) {
-      out.push(['Video', [j([f.codec, f.size.replace('x', ' × '), f.fps && f.fps + ' fps', v.ScanType, v.ChromaSubsampling, v.BitDepth && v.BitDepth + '-bit', v.BitRate && Math.round(v.BitRate / 1e6) + ' Mbps'])]]);
+      out.push(['Video', [j([f.codec, f.size.replace('x', ' × '), (+v.Height <= 576 || Math.abs((+v.PixelAspectRatio || 1) - 1) > 0.001) && shape(v), f.fps && f.fps + ' fps', v.ScanType && v.ScanType + ({ TFF: ' (top field first)', BFF: ' (bottom field first)' }[v.ScanOrder] || ''), v.ChromaSubsampling, v.BitDepth && v.BitDepth + '-bit', v.BitRate && Math.round(v.BitRate / 1e6) + ' Mbps'])]]);
       const tags = [v.colour_primaries, v.transfer_characteristics, v.matrix_coefficients];
       out.push(['Color', [tags.some(Boolean) ? j(['Primaries ' + nice(tags[0]), 'Transfer ' + nice(tags[1]), 'Matrix ' + nice(tags[2])]) : 'no color tags']]);
       const lum = v.MasteringDisplay_Luminance, light = v.MaxCLL != null || v.MaxFALL != null;
@@ -211,7 +227,7 @@ const Check = (() => {
   // A profile from a file that is known to be right (one the platform accepted).
   function fromFile(mi, name) {
     const f = facts(mi), v = f.v || {}, uniq = k => [...new Set(f.audio.map(t => t[k]).filter(x => x != null && x !== '').map(String))];
-    const key = Object.keys(C).find(k => C[k].p === v.colour_primaries && C[k].t === v.transfer_characteristics && C[k].m === v.matrix_coefficients);
+    const key = Object.keys(C).find(k => C[k].p === v.colour_primaries && C[k].t === plain('t', v.transfer_characteristics) && C[k].m === plain('m', v.matrix_coefficients));
     const lay = f.audio.map(written), known = lay.length && !lay.flat().includes('?');
     return { name, note: '', containers: f.container ? [f.container] : [], codecs: f.codec ? [f.codec] : [], sizes: f.size ? [f.size] : [], fps: f.fps ? [f.fps] : [],
       cfr: v.FrameRate_Mode === 'CFR', scan: v.ScanType ? [v.ScanType] : [], bits: v.BitDepth ? [String(v.BitDepth)] : [], colors: key ? [key] : [],

@@ -71,12 +71,12 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)} di
 <footer id="ft" hidden><button class="main" id="copy">Copy report</button><button id="clear">Clear list</button></footer>
 <input type="file" id="inF" multiple hidden><input type="file" id="inD" webkitdirectory hidden><input type="file" id="inP" hidden><input type="file" id="inJ" accept=".json" hidden>
 <dialog id="ed"><form method="dialog"><h2 id="edT"></h2><div class="body" id="edB"></div>
-  <div class="foot"><button type="button" class="main" id="save">Save profile</button><button type="button" id="cancel">Cancel</button><span class="grow"></span><button type="button" id="del">Delete</button><button type="button" id="exp">Export…</button><button type="button" id="imp">Import…</button></div></form></dialog>
+  <div class="foot"><button type="button" class="main" id="save">Save profile</button><button type="button" id="cancel">Cancel</button><span class="grow"></span><button type="button" id="del">Delete</button><button type="button" id="exp">Export…</button><button type="button" id="expAll" title="Every profile you have saved, in one file">Export all…</button><button type="button" id="imp">Import…</button></div></form></dialog>
 <dialog id="ab"><form method="dialog"><h2>How Delivery Check works</h2><div class="body">
   <p>Reads each file with MediaInfo, compares it with the selected profile, and shows only what stands out.</p>
   <p><b class="err">Red</b>: breaks the profile, or the file contradicts itself. <b class="warn">Amber</b>: worth a look, or the file doesn’t say. Unset profile fields aren’t checked.</p>
   <p>It checks tags and structure, not the picture or the sound: a wrongly graded picture with the right tags passes. Built-in profiles come from published specs and can be out of date. Your client’s own spec wins.</p>
-  <p>Works offline. Files never leave this computer. Profiles are saved in this browser: use Export to back up or share them.</p>
+  <p>Works offline. Files never leave this computer. Your own profiles are saved in this browser, on this computer: they stay when you replace this page with a newer version, but clearing the browser’s site data removes them. Use Export (in the profile editor) to back them up or share them.</p>
   <h3>MediaInfo license</h3><pre style="white-space:pre-wrap;max-height:180px;border:0;padding:0">__LICENSE__</pre></div><div class="foot"><button class="main">Close</button></div></form></dialog>
 <script>__MEDIAINFO_JS__</script>
 <script>

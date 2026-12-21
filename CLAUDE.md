@@ -297,6 +297,9 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
   color, HDR, one line per audio track with channel labels and language (neighbouring mono tracks share a line). In the report too.
 - Two menus: Client (platform) → Format (`client` + `name` in a profile; the user's own sit under the same client; last format per
   client remembered).
+- Built-in SDR / HD / SD formats too (Amazon, Apple, Google, Generic). Pluto TV: no public technical spec (their ingest team sends
+  it), so its profiles are starting points. SD: Rec.601 NTSC / PAL (PAL's `BT.470 System B/G` matrix counts as Rec.601), 4:3 / 16:9
+  by pixel shape, field order; missing color tags amber there (`untagged: 'warn'`).
 - Profiles: user's own in localStorage (`delivery:profiles`), export / import as JSON, "New from a file…" takes an accepted
   master as the reference. Apple: P3 D65 primaries go with a Rec.709 matrix; Google: Rec.2020 for both; Amazon states no
   matrix and lists both primaries, so P3 is amber there. Specs were read through web search, not opened directly.
