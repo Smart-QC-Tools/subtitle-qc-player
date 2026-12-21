@@ -293,6 +293,8 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
 - `check.js` (pure rules, runs in Node), `profiles.js` (built-in profiles, only what a published spec says; what it leaves
   open is unset or amber), `app.js`, `page.src.html`; `python3 web/delivery/build.py` → one self-contained page. Engine:
   mediainfo.js 0.3.9 from npm (checksum pinned, `vendor/` not committed). Page CSP allows no network.
+- Two menus: Client (platform) → Format (`client` + `name` in a profile; the user's own sit under the same client; last format per
+  client remembered).
 - Profiles: user's own in localStorage (`delivery:profiles`), export / import as JSON, "New from a file…" takes an accepted
   master as the reference. Apple: P3 D65 primaries go with a Rec.709 matrix; Google: Rec.2020 for both; Amazon states no
   matrix and lists both primaries, so P3 is amber there. Specs were read through web search, not opened directly.

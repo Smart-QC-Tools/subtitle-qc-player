@@ -6,14 +6,25 @@ let mine = store.get('profiles', []).map(usKeys), files = [], engine = null, que
 const NO_PROFILE = { id: 'none', name: 'No profile (only what looks inconsistent)', note: 'Checks the file against itself: missing or mismatched color tags, HDR metadata, channel labels, languages, lengths.' };
 const all = () => [NO_PROFILE, ...mine, ...BUILTIN], cur = () => all().find(p => p.id === $('prof').value) || NO_PROFILE;
 
+const clientOf = p => p.client || 'My profiles', NONE_CLIENT = 'No profile', title = p => p.id === 'none' ? p.name : clientOf(p) + ' · ' + p.name;
+// Clients A–Z, the user's and the built-in ones together, Generic last.
+const clients = () => [...new Set([...mine, ...BUILTIN].map(clientOf))].sort((a, b) => (a === 'Generic') - (b === 'Generic') || a.localeCompare(b));
+const lastOf = store.get('lastOf', {});   // the format last used for each client
 function fillProfiles(sel) {
-  const o = p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`;
-  $('prof').innerHTML = (mine.length ? `<optgroup label="Your profiles">${mine.map(o).join('')}</optgroup>` : '') + `<optgroup label="From published specs">${BUILTIN.map(o).join('')}</optgroup>` + o(NO_PROFILE);
-  $('prof').value = all().some(p => p.id === sel) ? sel : BUILTIN[0].id;
+  const p = all().find(x => x.id === sel) || BUILTIN[0], none = p.id === 'none';
+  $('client').innerHTML = clients().map(c => `<option>${esc(c)}</option>`).join('') + `<option value="">${NONE_CLIENT}: only what looks inconsistent</option>`;
+  $('client').value = none ? '' : clientOf(p);
+  fillFormats(p.id);
+}
+function fillFormats(sel) {
+  const c = $('client').value, o = p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`, own = mine.filter(p => clientOf(p) === c), pub = BUILTIN.filter(p => clientOf(p) === c);
+  $('prof').innerHTML = !c ? o(NO_PROFILE) : own.length && pub.length ? `<optgroup label="Your profiles">${own.map(o).join('')}</optgroup><optgroup label="From published specs">${pub.map(o).join('')}</optgroup>` : [...own, ...pub].map(o).join('');
+  $('fmt').hidden = !c;
+  const want = sel || lastOf[c]; if ([...own, ...pub].some(p => p.id === want)) $('prof').value = want;
   profileChanged();
 }
 function profileChanged() {
-  const p = cur(); store.set('last', p.id); $('note').textContent = p.note || ''; $('note').hidden = !p.note;
+  const p = cur(); store.set('last', p.id); if (p.id !== 'none') { lastOf[clientOf(p)] = p.id; store.set('lastOf', lastOf); } $('note').textContent = p.note || ''; $('note').hidden = !p.note;
   $('edit').textContent = p.id === 'none' ? 'New profile' : mine.includes(p) ? 'Edit profile' : 'Edit a copy'; render();
 }
 
@@ -61,13 +72,14 @@ function render() {
   }).join('');
   $('sum').textContent = [wait && `Reading ${wait}…`, bad && `${bad} with errors`, amber && `${amber} to check`, ok && `${ok} OK`, fail && `${fail} unreadable`].filter(Boolean).join(' · ');
 }
-$('files').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const it = files[b.dataset.i]; if (b.dataset.a === 'prof') return openEditor(Check.fromFile(it.mi, it.f.name.replace(/\.[^.]+$/, ''))); it[b.dataset.a] = !it[b.dataset.a]; render(); };
+$('files').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const it = files[b.dataset.i]; if (b.dataset.a === 'prof') return openEditor(fromFile(it.mi, it.f.name.replace(/\.[^.]+$/, ''))); it[b.dataset.a] = !it[b.dataset.a]; render(); };
 function report() {
-  return `Delivery Check · ${cur().name}\n` + files.map(it => `\n${it.f.name}\n` + (it.fail ? '  Could not be read: ' + it.fail : !it.mi ? '  Not read yet' : it.res.rows.filter(r => /err|warn/.test(r.state)).map(r => `  ${r.state === 'err' ? 'ERROR' : 'CHECK'}  ${r.label}: ${r.found}${r.want ? ` (expected: ${r.want})` : ''}`).join('\n') || (cur().id === 'none' ? '  OK, nothing stands out' : '  OK, matches the profile'))).join('\n') + '\n';
+  return `Delivery Check · ${title(cur())}\n` + files.map(it => `\n${it.f.name}\n` + (it.fail ? '  Could not be read: ' + it.fail : !it.mi ? '  Not read yet' : it.res.rows.filter(r => /err|warn/.test(r.state)).map(r => `  ${r.state === 'err' ? 'ERROR' : 'CHECK'}  ${r.label}: ${r.found}${r.want ? ` (expected: ${r.want})` : ''}`).join('\n') || (cur().id === 'none' ? '  OK, nothing stands out' : '  OK, matches the profile'))).join('\n') + '\n';
 }
 $('copy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(report()); } catch (e) { const t = document.body.appendChild(Object.assign(document.createElement('textarea'), { value: report() })); t.select(); ok = document.execCommand('copy'); t.remove(); } $('copy').textContent = ok ? 'Copied' : 'Couldn’t copy'; setTimeout(() => $('copy').textContent = 'Copy report', 1500); };
 
 /* ---- profile editor ---- */
+const fromFile = (mi, name) => ({ ...Check.fromFile(mi, name), client: $('client').value });   // (starts under the client in use)
 const csv = s => s.split(',').map(x => x.trim()).filter(Boolean);
 const FIELDS = [
   ['File and picture'],
@@ -96,7 +108,7 @@ let editing = null;
 function openEditor(p) {
   editing = p; const lab = v => COLORS[v] ? COLORS[v].name : Check.nice(v).replace(/^(\d+)x(\d+)$/, '$1 × $2');
   $('edT').textContent = p.id ? 'Edit profile' : 'New profile'; $('del').hidden = !p.id;
-  $('edB').innerHTML = `<div class="r"><span>Name</span><input type="text" id="e_name" aria-label="Name" value="${esc(p.name)}"></div>` + FIELDS.map(([k, label, type, opt, hint]) => {
+  $('edB').innerHTML = `<div class="r"><span>Client / platform</span><div><input type="text" id="e_client" list="e_clients" aria-label="Client / platform" placeholder="My profiles" value="${esc(p.client)}"><datalist id="e_clients">${clients().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div></div><div class="r"><span>Format</span><input type="text" id="e_name" aria-label="Format" value="${esc(p.name)}"></div>` + FIELDS.map(([k, label, type, opt, hint]) => {
     if (!label && !type) return `<h3>${k}</h3>`;
     const v = p[k], id = 'e_' + k, al = `aria-label="${esc(label)}"`; let h = '';
     if (type === 'cks') h = `<div class="cks" id="${id}">` + [...new Set([...opt, ...(v || []).map(String)])].map(o => `<label><input type="checkbox" value="${esc(o)}" ${(v || []).map(String).includes(o) ? 'checked' : ''}>${esc(lab(o))}</label>`).join('') + '</div>';
@@ -112,7 +124,7 @@ function openEditor(p) {
   $('ed').showModal(); $('e_name').select();
 }
 function readEditor() {
-  const p = { id: editing.id, name: $('e_name').value.trim() || 'Untitled profile' };
+  const p = { id: editing.id, client: $('e_client').value.trim(), name: $('e_name').value.trim() || 'Untitled profile' };
   for (const [k, label, type] of FIELDS) {
     if (!type) continue; const el = $('e_' + k);
     p[k] = type === 'cks' ? [...el.querySelectorAll(':checked')].map(x => x.value) : type === 'one' ? el.checked : type === 'num' ? +el.value || 0 : type === 'csv' ? csv(el.value) : k === 'audioTracks' ? el.value.split('\n').map(x => x.trim()).filter(Boolean) : el.value.trim();
@@ -123,23 +135,23 @@ const newId = () => 'u-' + Date.now().toString(36) + Math.random().toString(36).
 const saveMine = () => { if (!store.set('profiles', mine)) alert('This browser won’t keep profiles for this page. Use Export to save them.'); };
 $('save').onclick = () => { const p = readEditor(); if (p.id) mine = mine.map(x => x.id === p.id ? p : x); else { p.id = newId(); mine.push(p); } saveMine(); $('ed').close(); fillProfiles(p.id); };
 $('cancel').onclick = () => $('ed').close();
-$('del').onclick = () => { if (!confirm(`Delete “${editing.name}”?`)) return; mine = mine.filter(x => x.id !== editing.id); saveMine(); $('ed').close(); fillProfiles(); };
-$('exp').onclick = () => { const p = readEditor(); delete p.id; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'delivery-check-profile', v: 1, profiles: [p] }, null, 2)], { type: 'application/json' })); a.download = p.name.replace(/[\/\\:*?"<>|]+/g, '-') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+$('del').onclick = () => { if (!confirm(`Delete “${title(editing)}”?`)) return; mine = mine.filter(x => x.id !== editing.id); saveMine(); $('ed').close(); fillProfiles((all().find(x => x.id !== 'none' && clientOf(x) === clientOf(editing)) || {}).id); };
+$('exp').onclick = () => { const p = readEditor(); delete p.id; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'delivery-check-profile', v: 1, profiles: [p] }, null, 2)], { type: 'application/json' })); a.download = title(p).replace(/\s*·\s*/g, ' - ').replace(/[\/\\:*?"<>|]+/g, '-') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 $('imp').onclick = () => $('inJ').click();
 // Imported files are data from someone else: keep known fields of the expected type only.
 function cleanProfile(x) {
   usKeys(x);
-  const p = { id: newId(), name: String(x.name || 'Imported profile').slice(0, 200) };
+  const p = { id: newId(), client: String(x.client || '').slice(0, 200), name: String(x.name || 'Imported profile').slice(0, 200) };
   for (const [k, label, type] of FIELDS) { if (!type || x[k] == null) continue; const v = x[k];
     if (['cks', 'csv'].includes(type) || k === 'audioTracks') { if (Array.isArray(v)) p[k] = v.map(String); } else p[k] = type === 'one' ? !!v : type === 'num' ? +v || 0 : String(v); }
   return p;
 }
 $('inJ').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (d.format !== 'delivery-check-profile' || !Array.isArray(d.profiles) || !d.profiles.length) throw 0; const ps = d.profiles.map(cleanProfile); mine.push(...ps); saveMine(); $('ed').close(); fillProfiles(ps[0].id); } catch (x) { alert('That isn’t a Delivery Check profile.'); } };
-$('edit').onclick = () => { const p = cur(); if (mine.includes(p)) return openEditor(p); const c = JSON.parse(JSON.stringify(p)); delete c.id; c.name = p.id === 'none' ? 'New profile' : p.name + ' (my copy)'; if (p.id === 'none') c.note = ''; openEditor(c); };
+$('edit').onclick = () => { const p = cur(); if (mine.includes(p)) return openEditor(p); const c = JSON.parse(JSON.stringify(p)); delete c.id; c.name = p.id === 'none' ? 'New format' : p.name + ' (my copy)'; if (p.id === 'none') c.note = ''; openEditor(c); };
 $('more').onclick = () => $('inP').click();
-$('inP').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const job = queue.then(() => analyse(f)); queue = job.catch(() => {}); try { openEditor(Check.fromFile(await job, f.name.replace(/\.[^.]+$/, ''))); } catch (x) { alert('Couldn’t read that file.'); } };
+$('inP').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const job = queue.then(() => analyse(f)); queue = job.catch(() => {}); try { openEditor(fromFile(await job, f.name.replace(/\.[^.]+$/, ''))); } catch (x) { alert('Couldn’t read that file.'); } };
 
-$('prof').onchange = profileChanged; $('about').onclick = () => $('ab').showModal();
+$('prof').onchange = profileChanged; $('client').onchange = () => fillFormats(); $('about').onclick = () => $('ab').showModal();
 $('pickF').onclick = $('addF').onclick = () => $('inF').click(); $('pickD').onclick = $('addD').onclick = () => $('inD').click();
 $('inF').onchange = e => { add(e.target.files); e.target.value = ''; }; $('inD').onchange = e => { add(e.target.files, true); e.target.value = ''; };
 $('clear').onclick = () => { files = []; render(); };
