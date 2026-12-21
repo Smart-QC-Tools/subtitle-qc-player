@@ -2,7 +2,7 @@
 // err (red) = breaks the profile or contradicts itself; warn (amber) = worth a look; info = shown, not checked.
 const Check = (() => {
   const NONE = 'not stated';
-  const C = typeof COLOURS !== 'undefined' ? COLOURS : require('./profiles.js').COLOURS;
+  const C = typeof COLORS !== 'undefined' ? COLORS : require('./profiles.js').COLORS;
   const nice = v => ({ 'Display P3': 'P3 D65', 'BT.709': 'Rec.709', 'BT.2020': 'Rec.2020', 'BT.2020 non-constant': 'Rec.2020 non-constant' })[v] || v || NONE;
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1];
   const runs = a => { // [1,2,3,5] → "1–3, 5"
@@ -66,18 +66,18 @@ const Check = (() => {
       if (v.PixelAspectRatio && Math.abs(v.PixelAspectRatio - 1) > 0.001) add('Video', 'Pixel shape', String(v.PixelAspectRatio), '1 (square)', 'warn', 'The picture will be stretched on playback.');
       if (p.startTC) add('Video', 'Start timecode', f.tc, p.startTC, f.tc ? (f.tc.replace(/;/g, ':') === p.startTC.replace(/;/g, ':') ? 'ok' : 'err') : 'warn', f.tc ? '' : 'The file has no timecode track that could be read.');
       else add('Video', 'Start timecode', f.tc, '', 'info');
-      colour(f, p, add);
+      color(f, p, add);
     }
     audio(f, p, add);
     const n = s => rows.filter(r => r.state === s).length;
     return { rows, facts: f, err: n('err'), warn: n('warn') };
   }
 
-  function colour(f, p, add) {
-    const v = f.v, A = 'Colour', got = { p: v.colour_primaries, t: v.transfer_characteristics, m: v.matrix_coefficients };
-    const L = { p: 'Colour primaries', t: 'Transfer', m: 'Colour matrix' };
+  function color(f, p, add) {
+    const v = f.v, A = 'Color', got = { p: v.colour_primaries, t: v.transfer_characteristics, m: v.matrix_coefficients };
+    const L = { p: 'Color primaries', t: 'Transfer', m: 'Color matrix' };
     const same = c => ['p', 't', 'm'].filter(k => c[k] === got[k]).length;
-    const sets = (p.colours || []).map(k => C[k]).filter(Boolean), maybe = (p.coloursMaybe || []).map(k => C[k]).filter(Boolean);
+    const sets = (p.colors || []).map(k => C[k]).filter(Boolean), maybe = (p.colorsMaybe || []).map(k => C[k]).filter(Boolean);
     const untagged = 'Not tagged: players and ingest systems will guess.';
     if (sets.length) {
       const pass = sets.some(c => same(c) === 3), soft = !pass && maybe.some(c => same(c) === 3);
@@ -87,20 +87,20 @@ const Check = (() => {
         const ok = got[k] === best[k];
         let why = '';
         if (!ok) why = !got[k] ? untagged : soft ? 'The published spec doesn’t clearly rule this out. Ask the platform, or deliver ' + nice(best[k]) + '.' :
-          k === 'm' ? 'Primaries, transfer and matrix have to match as a set. Re-export with the right output colour space: changing only the tag shifts the colours, unless the picture was really encoded with that matrix.' :
-          k === 'p' && best.p === 'BT.2020' && got.p === 'Display P3' ? 'P3 colours are fine inside a Rec.2020 file, but they must be converted into it: a re-export (Rec.2020, gamut limited to P3 D65), not a new tag.' :
-          'A re-export with the right output colour space, not just a new tag.';
+          k === 'm' ? 'Primaries, transfer and matrix have to match as a set. Re-export with the right output color space: changing only the tag shifts the colors, unless the picture was really encoded with that matrix.' :
+          k === 'p' && best.p === 'BT.2020' && got.p === 'Display P3' ? 'P3 colors are fine inside a Rec.2020 file, but they must be converted into it: a re-export (Rec.2020, gamut limited to P3 D65), not a new tag.' :
+          'A re-export with the right output color space, not just a new tag.';
         add(A, L[k], nice(got[k]), nice(best[k]), ok ? 'ok' : soft ? 'warn' : 'err', why);
       }
     } else {
       for (const k of ['p', 't', 'm']) add(A, L[k], nice(got[k]), '', got[k] ? 'info' : 'warn', got[k] ? '' : untagged);
       if (got.p && got.t && got.m && !Object.values(C).some(c => same(c) === 3))
-        add(A, 'Colour tags together', [got.p, got.t, got.m].map(nice).join(' / '), 'a usual combination', 'warn', 'These three tags don’t normally go together.');
+        add(A, 'Color tags together', [got.p, got.t, got.m].map(nice).join(' / '), 'a usual combination', 'warn', 'These three tags don’t normally go together.');
     }
     // the file's wrapper and the video stream inside it can carry different tags
     for (const [k, key] of [['p', 'colour_primaries'], ['t', 'transfer_characteristics'], ['m', 'matrix_coefficients']]) {
       const o = v[key + '_Original'];
-      if (o && o !== got[k]) add(A, L[k] + ' (inside the video)', nice(o), nice(got[k]) + ', as in the file’s header', 'err', 'The file’s header and the video stream disagree, so different tools will read different colours.');
+      if (o && o !== got[k]) add(A, L[k] + ' (inside the video)', nice(o), nice(got[k]) + ', as in the file’s header', 'err', 'The file’s header and the video stream disagree, so different tools will read different colors.');
     }
     const hdr = got.t === 'PQ', want = p.mastering || (hdr ? 'warn' : ''), cw = p.cll || (hdr ? 'warn' : '');
     const lum = v.MasteringDisplay_Luminance, mp = v.MasteringDisplay_ColorPrimaries;
@@ -183,7 +183,7 @@ const Check = (() => {
     const key = Object.keys(C).find(k => C[k].p === v.colour_primaries && C[k].t === v.transfer_characteristics && C[k].m === v.matrix_coefficients);
     const lay = f.audio.map(channels), known = lay.length && !lay.flat().includes('?');
     return { name, note: '', containers: f.container ? [f.container] : [], codecs: f.codec ? [f.codec] : [], sizes: f.size ? [f.size] : [], fps: f.fps ? [f.fps] : [],
-      cfr: v.FrameRate_Mode === 'CFR', scan: v.ScanType ? [v.ScanType] : [], bits: v.BitDepth ? [String(v.BitDepth)] : [], colours: key ? [key] : [],
+      cfr: v.FrameRate_Mode === 'CFR', scan: v.ScanType ? [v.ScanType] : [], bits: v.BitDepth ? [String(v.BitDepth)] : [], colors: key ? [key] : [],
       mastering: v.MasteringDisplay_Luminance ? 'required' : '', masteringPrimaries: v.MasteringDisplay_ColorPrimaries ? [v.MasteringDisplay_ColorPrimaries] : [], cll: v.MaxCLL ? 'required' : '',
       audioMode: 'exact', audioTracks: known ? lay.map(l => l.join(' ')) : [], audioFormats: uniq('Format'), audioRates: uniq('SamplingRate'), audioBits: uniq('BitDepth'),
       languages: uniq('Language'), needLang: f.audio.length > 0 && f.audio.every(t => t.Language), splitMono: false, startTC: f.tc || '' };

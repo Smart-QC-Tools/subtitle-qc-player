@@ -16,7 +16,7 @@ pkg = lambda p: tar.extractfile('package/' + p).read()
 src = lambda p: (here / p).read_text(encoding='utf-8')
 js = pkg('dist/umd/index.min.js').decode().split('//# sourceMappingURL')[0].replace('</script', '<\\/script')
 page = src('page.src.html')
-for k, v in {'__LICENSE__': html.escape(pkg('LICENSE.txt').decode()), '__MEDIAINFO_JS__': js, '__WASM_B64__': base64.b64encode(pkg('dist/MediaInfoModule.wasm')).decode(),
+for k, v in {'__ICON__': base64.b64encode((here / 'icon-160.png').read_bytes()).decode(), '__LICENSE__': html.escape(pkg('LICENSE.txt').decode()), '__MEDIAINFO_JS__': js, '__WASM_B64__': base64.b64encode(pkg('dist/MediaInfoModule.wasm')).decode(),
              '/*__PROFILES__*/': src('profiles.js'), '/*__CHECK__*/': src('check.js'), '/*__APP__*/': src('app.js')}.items():
     page = page.replace(k, v)
 out = here / 'dist' / 'Delivery_Check.html'

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src data:; img-src data:">
 <title>Delivery Check</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,__ICON__">
 <style>
 /* Same look as the suite's Video Analysis page (web/src/template.html: .modal.ana) */
 :root{color-scheme:dark;--bg:#0b0c0e;--panel:#111215;--panel2:#16181c;--border:#25282e;--text:#e8e9ec;--dim:#8a8f99;--accent:#6fa8ff;--val:#7fb0ff;--sel:#42607a;--err:#ff7b7b;--err-bg:rgba(255,90,90,.13);--warn:#ffc15c;--warn-bg:rgba(255,179,71,.13);--ok:#7ad78e}
@@ -20,7 +21,6 @@ button.text{background:none;border:0;color:var(--dim);font-size:13px;font-weight
 :focus-visible{outline:2px solid rgba(111,168,255,.6);outline-offset:2px}
 select,input[type=text],input[type=number],textarea{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px;min-width:0}
 header{height:56px;flex:none;border-bottom:1px solid var(--border);padding:0 18px;display:flex;align-items:center;font-size:15px}
-#home{padding:2px;margin-right:12px;color:#aab0ba;display:inline-flex} #home svg{width:28px;height:28px}
 .grow{flex:1}
 .row{flex:none;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:0 18px;margin-top:10px}
 .k{width:54px;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)} .row b{font-size:13px;font-weight:600}
@@ -55,7 +55,7 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)} di
 </style>
 </head>
 <body>
-<header><button class="text" id="home" hidden title="Back to the start screen" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/></svg></button><b>Delivery Check</b><span class="grow"></span><button class="text" id="about">How it works</button></header>
+<header><b>Delivery Check</b><span class="grow"></span><button class="text" id="about">How it works</button></header>
 <div class="row"><label class="k" for="prof">Profile</label><select id="prof"></select><button class="sm" id="edit"></button><button class="sm" id="more" title="Use a file the platform accepted as the reference">New from a file…</button></div>
 <p id="note"></p>
 <div class="row" id="bar" hidden><span class="k">Files</span><b id="sum"></b><button class="sm" id="addF">Add files…</button><button class="sm" id="addD">Add folder…</button></div>
@@ -73,7 +73,7 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)} di
   <p><b class="err">Red</b>: breaks the profile, or the file contradicts itself. <b class="warn">Amber</b>: worth a look, or the file doesn’t say. Unset profile fields aren’t checked.</p>
   <p>It checks tags and structure, not the picture or the sound: a wrongly graded picture with the right tags passes. Built-in profiles come from published specs and can be out of date. Your client’s own spec wins.</p>
   <p>Works offline. Files never leave this computer. Profiles are saved in this browser: use Export to back up or share them.</p>
-  <h3>MediaInfo licence</h3><pre style="white-space:pre-wrap;max-height:180px;border:0;padding:0">__LICENSE__</pre></div><div class="foot"><button class="main">Close</button></div></form></dialog>
+  <h3>MediaInfo license</h3><pre style="white-space:pre-wrap;max-height:180px;border:0;padding:0">__LICENSE__</pre></div><div class="foot"><button class="main">Close</button></div></form></dialog>
 <script>__MEDIAINFO_JS__</script>
 <script>
 const WASM_B64 = '__WASM_B64__';

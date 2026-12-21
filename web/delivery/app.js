@@ -1,7 +1,9 @@
 const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('delivery:' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('delivery:' + k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
-let mine = store.get('profiles', []), files = [], engine = null, queue = Promise.resolve();
-const NO_PROFILE = { id: 'none', name: 'No profile (only what looks inconsistent)', note: 'Checks the file against itself: missing or mismatched colour tags, HDR metadata, channel labels, languages, lengths.' };
+// (profiles saved or exported by the first build used the UK spelling of these two fields)
+const usKeys = p => { for (const [o, n] of [['colours', 'colors'], ['coloursMaybe', 'colorsMaybe']]) if (p && p[o] && !p[n]) { p[n] = p[o]; delete p[o]; } return p; };
+let mine = store.get('profiles', []).map(usKeys), files = [], engine = null, queue = Promise.resolve();
+const NO_PROFILE = { id: 'none', name: 'No profile (only what looks inconsistent)', note: 'Checks the file against itself: missing or mismatched color tags, HDR metadata, channel labels, languages, lengths.' };
 const all = () => [NO_PROFILE, ...mine, ...BUILTIN], cur = () => all().find(p => p.id === $('prof').value) || NO_PROFILE;
 
 function fillProfiles(sel) {
@@ -78,9 +80,9 @@ const FIELDS = [
   ['minMbps', 'Lowest bit rate', 'num', 'Mbps'],
   ['startTC', 'Start timecode', 'text', 'e.g. 00:59:00:00'],
   ['cfr', '', 'one', 'Constant frame rate required'],
-  ['Colour and HDR'],
-  ['colours', 'Allowed', 'cks', Object.keys(COLOURS)],
-  ['coloursMaybe', 'Show in amber', 'cks', Object.keys(COLOURS), 'Not clearly allowed: flagged as worth a look instead of wrong.'],
+  ['Color and HDR'],
+  ['colors', 'Allowed', 'cks', Object.keys(COLORS)],
+  ['colorsMaybe', 'Show in amber', 'cks', Object.keys(COLORS), 'Not clearly allowed: flagged as worth a look instead of wrong.'],
   ['mastering', 'Mastering display', 'sel'], ['masteringPrimaries', 'Mastering primaries', 'cks', ['Display P3', 'BT.2020', 'BT.709']], ['cll', 'MaxCLL / MaxFALL', 'sel'],
   ['Audio'],
   ['audioTracks', 'Track layout', 'area', 'L R C LFE Ls Rs\nL R', 'One line per track, channels in order. Example: 5.1, then stereo.'],
@@ -92,7 +94,7 @@ const FIELDS = [
 ];
 let editing = null;
 function openEditor(p) {
-  editing = p; const lab = v => COLOURS[v] ? COLOURS[v].name : Check.nice(v).replace(/^(\d+)x(\d+)$/, '$1 × $2');
+  editing = p; const lab = v => COLORS[v] ? COLORS[v].name : Check.nice(v).replace(/^(\d+)x(\d+)$/, '$1 × $2');
   $('edT').textContent = p.id ? 'Edit profile' : 'New profile'; $('del').hidden = !p.id;
   $('edB').innerHTML = `<div class="r"><span>Name</span><input type="text" id="e_name" aria-label="Name" value="${esc(p.name)}"></div>` + FIELDS.map(([k, label, type, opt, hint]) => {
     if (!label && !type) return `<h3>${k}</h3>`;
@@ -126,6 +128,7 @@ $('exp').onclick = () => { const p = readEditor(); delete p.id; const a = docume
 $('imp').onclick = () => $('inJ').click();
 // Imported files are data from someone else: keep known fields of the expected type only.
 function cleanProfile(x) {
+  usKeys(x);
   const p = { id: newId(), name: String(x.name || 'Imported profile').slice(0, 200) };
   for (const [k, label, type] of FIELDS) { if (!type || x[k] == null) continue; const v = x[k];
     if (['cks', 'csv'].includes(type) || k === 'audioTracks') { if (Array.isArray(v)) p[k] = v.map(String); } else p[k] = type === 'one' ? !!v : type === 'num' ? +v || 0 : String(v); }
@@ -142,6 +145,4 @@ $('inF').onchange = e => { add(e.target.files); e.target.value = ''; }; $('inD')
 $('clear').onclick = () => { files = []; render(); };
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
 addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); if (!document.querySelector('dialog[open]')) dropped(e.dataTransfer); });
-// inside Smart QC Tools (an iframe there): the Home button goes back to its start screen
-if (parent !== window) { $('home').hidden = false; $('home').onclick = () => parent.postMessage('delivery:home', '*'); }
 fillProfiles(store.get('last', ''));
