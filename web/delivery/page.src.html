@@ -34,6 +34,10 @@ footer{flex:none;border-top:1px solid var(--border);padding:12px 18px;display:fl
 .file{border-bottom:1px solid var(--border)}
 .fh{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline;padding:8px 12px;background:rgba(255,255,255,.035)}
 .fh .nm{font-weight:600;font-size:13.5px;overflow-wrap:anywhere} .fh .sp{color:var(--dim);font-size:12.5px;flex-basis:100%}
+.ck{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin-left:8px;cursor:pointer}
+.spec{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 16px;margin:0;padding:8px 12px 9px;border-top:1px solid var(--border);font-size:13px;color:#c3c7cf}
+.spec dt{color:var(--dim)} .spec dd{margin:0;overflow-wrap:anywhere}
+.trk{display:grid;grid-template-columns:repeat(5,auto);justify-content:start;gap:2px 20px} .trk b{color:var(--text);font-weight:600}
 .st{font-size:12.5px;font-weight:600;margin-left:auto} .err{color:var(--err)} .warn{color:var(--warn)} .ok{color:var(--ok)} .dim{color:var(--dim)}
 table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px} th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--dim);text-align:left}
 th,td{padding:6px 12px;border-top:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
@@ -58,7 +62,7 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)} di
 <header><b>Delivery Check</b><span class="grow"></span><button class="text" id="about">How it works</button></header>
 <div class="row"><label class="k" for="client">Client</label><select id="client" title="Client or platform"></select><span id="fmt"><label class="k" for="prof">Format</label><select id="prof"></select></span><button class="sm" id="edit"></button><button class="sm" id="more" title="Use a file the platform accepted as the reference">New from a file…</button></div>
 <p id="note"></p>
-<div class="row" id="bar" hidden><span class="k">Files</span><b id="sum"></b><button class="sm" id="addF">Add files…</button><button class="sm" id="addD">Add folder…</button></div>
+<div class="row" id="bar" hidden><span class="k">Files</span><b id="sum"></b><button class="sm" id="addF">Add files…</button><button class="sm" id="addD">Add folder…</button><label class="ck"><input type="checkbox" id="specs"> Show specs</label></div>
 <div id="list">
   <div id="drop"><b>Drop video files or a folder here</b>Only the file’s technical data is read, not the whole video. Nothing is uploaded.
     <div class="btns"><button class="main" id="pickF">Choose files…</button><button id="pickD">Choose folder…</button></div></div>

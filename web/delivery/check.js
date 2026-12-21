@@ -19,12 +19,18 @@ const Check = (() => {
     while (c.length < n) c.push('?');
     return c;
   }
-  const normLayout = s => channels({ ChannelLayout: s.replace(/[,;]+/g, ' ') });
+  // the labels exactly as the file has them, for showing
+  const written = a => { const n = +a.Channels || 0, c = (a.ChannelLayout || '').trim().split(/\s+/).filter(Boolean); while (c.length < n) c.push('?'); return c; };
+  const typed = s => s.replace(/[,;]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const norm = c => channels({ ChannelLayout: c.join(' ') });
 
   // The facts a profile can talk about, from MediaInfo's object output.
   function facts(mi) {
     const tr = (mi && mi.media && mi.media.track) || [];
-    const g = tr.find(t => t['@type'] === 'General') || {}, vids = tr.filter(t => t['@type'] === 'Video'), v = vids[0] || null;
+    const g = tr.find(t => t['@type'] === 'General') || {}, vids = tr.filter(t => t['@type'] === 'Video');
+    // the same value written twice in the file ("Display P3 / Display P3") is one value; different ones stay as they are
+    const once = x => { if (typeof x !== 'string' || !x.includes(' / ')) return x; const a = [...new Set(x.split(' / '))]; return a.length === 1 ? a[0] : x; };
+    const v = vids[0] ? Object.fromEntries(Object.entries(vids[0]).map(([k, x]) => [k, once(x)])) : null;
     const audio = tr.filter(t => t['@type'] === 'Audio');
     const isMov = g.Format === 'MPEG-4';
     const container = isMov ? (/quicktime/i.test(g.Format_Profile || '') || /^qt/.test(g.CodecID || '') ? 'MOV' : 'MP4') : g.Format || '';
@@ -132,31 +138,31 @@ const Check = (() => {
     each('Sample rate', t => t.SamplingRate && String(t.SamplingRate), p.audioRates, x => x / 1000 + ' kHz');
     each('Audio bit depth', t => t.BitDepth && String(t.BitDepth), p.audioBits, x => x + '-bit');
 
-    const lay = T.map(channels), show = l => l.every(c => c === '?') ? l.length + (l.length > 1 ? ' channels' : ' channel') + ', no labels' : l.map(c => c === '?' ? 'no label' : c).join(' ');
-    const fits = (have, want) => have.length !== want.length ? 'err' : have.every((c, i) => c === want[i]) ? 'ok' : have.every((c, i) => c === want[i] || c === '?') ? 'warn' : 'err';
-    const worst = a => a.includes('err') ? 'err' : a.includes('warn') ? 'warn' : 'ok';
-    const why = { ok: '', warn: 'The channel count fits, but the channels aren’t labelled: check the order by ear.', err: '' };
-    const want = (p.audioTracks || []).map(normLayout).filter(l => l.length);
-    const flat = lay.flat(), allMono = T.length > 1 && lay.every(l => l.length === 1);
+    const lay = T.map(channels), raw = T.map(written), show = l => l.every(c => c === '?') ? l.length + (l.length > 1 ? ' channels' : ' channel') + ', no labels' : l.map(c => c === '?' ? 'no label' : c).join(' ');
+    // have, want: labels as written. Same labels: ok; same speakers under another name (Lb Rb for Ls Rs) or no labels: a look
+    const fits = (h, w) => { if (h.length !== w.length) return 'err'; if (h.join(' ') === w.join(' ')) return 'ok'; const a = norm(h), b = norm(w); return a.every((c, i) => c === b[i] || c === '?') ? 'warn' : 'err'; };
+    const why = (s, h) => s !== 'warn' ? '' : h.includes('?') ? 'The channel count fits, but the channels aren’t all labeled: check the order by ear.' : 'The same channels under another name (Lb Rb = rear surrounds). Usually fine in 5.1, but not the labels the profile asks for.';
+    const want = (p.audioTracks || []).map(typed).filter(l => l.length);
+    const flat = lay.flat(), rf = raw.flat(), allMono = T.length > 1 && lay.every(l => l.length === 1);
     let layoutChecked = false;
     if (want.length && p.audioMode !== 'any') {
       layoutChecked = true;
       if (p.splitMono && allMono) {
-        const s = fits(flat, want.flat());
-        add(A, 'Channel order (mono tracks)', show(flat), want.map(w => w.join(' ')).join(' + '), s, why[s]);
+        const s = fits(rf, want.flat());
+        add(A, 'Channel order (mono tracks)', show(raw.flat()), want.map(w => w.join(' ')).join(' + '), s, why(s, rf));
       } else {
-        if (T.length !== want.length) add(A, 'Audio tracks', T.length + ': ' + lay.map(show).join(' + '), want.length + ': ' + want.map(w => w.join(' ')).join(' + '), 'err');
-        for (let i = 0; i < Math.min(T.length, want.length); i++) { const s = fits(lay[i], want[i]); add(A, 'Track ' + no(i) + ' layout', show(lay[i]), want[i].join(' '), s, why[s]); }
+        if (T.length !== want.length) add(A, 'Audio tracks', T.length + ': ' + raw.map(show).join(' + '), want.length + ': ' + want.map(w => w.join(' ')).join(' + '), 'err');
+        for (let i = 0; i < Math.min(T.length, want.length); i++) { const s = fits(raw[i], want[i]); add(A, 'Track ' + no(i) + ' layout', show(raw[i]), want[i].join(' '), s, why(s, raw[i])); }
       }
     } else if (want.length) {
       layoutChecked = true;
       const options = list(want.map(w => w.join(' '))), pick = l => { const r = want.map(w => fits(l, w)); return r.includes('ok') ? 'ok' : r.includes('warn') ? 'warn' : 'err'; };
-      if (p.splitMono && allMono) { const s = pick(flat); add(A, 'Channel order (mono tracks)', show(flat), options, s, why[s]); }
-      else T.forEach((t, i) => { const s = pick(lay[i]); add(A, 'Track ' + no(i) + ' layout', show(lay[i]), options, s, why[s]); });
+      if (p.splitMono && allMono) { const s = pick(rf); add(A, 'Channel order (mono tracks)', show(raw.flat()), options, s, why(s, rf)); }
+      else T.forEach((t, i) => { const s = pick(raw[i]); add(A, 'Track ' + no(i) + ' layout', show(raw[i]), options, s, why(s, raw[i])); });
     }
     if (!layoutChecked) {
       const un = lay.map((l, i) => l.includes('?') ? no(i) : 0).filter(Boolean);
-      add(A, 'Audio tracks', T.length + ': ' + lay.map(show).join(' + '), '', 'info');
+      add(A, 'Audio tracks', T.length + ': ' + raw.map(show).join(' + '), '', 'info');
       if (un.length) add(A, 'Channel labels · ' + runs(un), 'missing', 'L, R, C, LFE …', 'warn', 'The file doesn’t say which channel is which.');
       lay.forEach((l, i) => { if (l.length === 6 && !l.includes('?') && l.join(' ') !== 'L R C LFE Ls Rs') add(A, 'Track ' + no(i) + ' channel order', l.join(' '), 'L R C LFE Ls Rs', 'warn', 'Not the usual 5.1 order.'); });
     }
@@ -165,7 +171,7 @@ const Check = (() => {
     const langs = T.map(t => t.Language || ''), short = l => l.toLowerCase().split('-')[0];
     const wantL = (p.languages || []).map(s => s.trim().toLowerCase()).filter(Boolean);
     const missing = langs.map((l, i) => l ? 0 : no(i)).filter(Boolean);
-    if (missing.length) add(A, 'Language · ' + runs(missing), 'not labelled', wantL.length ? list(wantL) : 'a language label', p.needLang ? 'err' : 'warn');
+    if (missing.length) add(A, 'Language · ' + runs(missing), 'not labeled', wantL.length ? list(wantL) : 'a language label', p.needLang ? 'err' : 'warn');
     const bad = langs.map((l, i) => l && wantL.length && !wantL.includes(l.toLowerCase()) && !wantL.includes(short(l)) ? no(i) : 0).filter(Boolean);
     if (bad.length) add(A, 'Language · ' + runs(bad), [...new Set(bad.map(n => langs[n - 1]))].join(', '), list(wantL), 'err');
     if (missing.length < T.length && !bad.length) add(A, 'Language', [...new Set(langs.filter(Boolean))].join(', '), wantL.length ? list(wantL) : '', wantL.length ? 'ok' : 'info');
@@ -177,17 +183,42 @@ const Check = (() => {
     }
   }
 
+  // The basics, always listed: [heading, lines]. Neutral on purpose: what is wrong with them is in the rows of run().
+  function specs(f) {
+    const v = f.v || {}, g = f.g, j = a => a.filter(Boolean).join(' · '), hdr = v.transfer_characteristics === 'PQ', out = [];
+    const size = +g.FileSize, dur = +(v.Duration || g.Duration), unit = size >= 1e12 ? [1e12, 'TB'] : size >= 1e9 ? [1e9, 'GB'] : [1e6, 'MB'];
+    out.push(['File', [j([f.container, dur && secs(dur) + ' long', size && (size / unit[0]).toFixed(size / unit[0] < 100 ? 1 : 0) + ' ' + unit[1], f.tc && 'starts at ' + f.tc])]]);
+    if (f.v) {
+      out.push(['Video', [j([f.codec, f.size.replace('x', ' × '), f.fps && f.fps + ' fps', v.ScanType, v.ChromaSubsampling, v.BitDepth && v.BitDepth + '-bit', v.BitRate && Math.round(v.BitRate / 1e6) + ' Mbps'])]]);
+      const tags = [v.colour_primaries, v.transfer_characteristics, v.matrix_coefficients];
+      out.push(['Color', [tags.some(Boolean) ? j(['Primaries ' + nice(tags[0]), 'Transfer ' + nice(tags[1]), 'Matrix ' + nice(tags[2])]) : 'no color tags']]);
+      const lum = v.MasteringDisplay_Luminance, light = v.MaxCLL != null || v.MaxFALL != null;
+      if (hdr || lum || light) out.push(['HDR', [j([
+        lum ? 'Mastered on ' + (v.MasteringDisplay_ColorPrimaries ? nice(v.MasteringDisplay_ColorPrimaries) + ', ' : '') + (v.MasteringDisplay_Luminance_Max ? (v.MasteringDisplay_Luminance_Min ?? '?') + '–' + v.MasteringDisplay_Luminance_Max + ' nits' : lum.replace(/cd\/m2/g, 'nits')) : 'no mastering display data',
+        light ? 'MaxCLL ' + (v.MaxCLL ?? '–') + ' / MaxFALL ' + (v.MaxFALL ?? '–') : 'no MaxCLL / MaxFALL', /dolby vision/i.test(v.HDR_Format || '') && 'Dolby Vision'])]]);
+    }
+    // one line per track; mono tracks next to each other with the same language and format share one
+    const items = [];
+    f.audio.forEach((t, i) => {
+      const c = channels(t), w = written(t), tech = j([t.Format, t.SamplingRate && t.SamplingRate / 1000 + ' kHz', t.BitDepth && t.BitDepth + '-bit']), lang = t.Language || '', l = items[items.length - 1];
+      if (l && l.mono && c.length === 1 && l.lang === lang && l.tech === tech) { l.n.push(i + 1); l.c.push(c[0]); l.w.push(w[0]); } else items.push({ n: [i + 1], c, w, mono: c.length === 1, lang, tech });
+    });
+    const kind = x => { if (x.mono) return x.n.length > 1 ? x.n.length + ' × mono' : 'Mono'; const s = x.c.join(' '); return s === 'L R' ? 'Stereo' : s === 'Lt Rt' ? 'Stereo Lt/Rt' : x.c.includes('?') ? x.c.length + ' channels' : x.c.length === 6 && x.c.includes('LFE') ? '5.1' : x.c.length === 8 && x.c.includes('LFE') ? (x.c.includes('Lt') || x.c.filter(k => k === 'L').length > 1 ? '5.1 + stereo' : '7.1') : x.c.length + ' channels'; };
+    out.push(['Audio', items.length ? items.map(x => ({ track: runs(x.n), kind: kind(x), labels: x.w.every(k => k === '?') ? 'no channel labels' : x.w.map(k => k === '?' ? 'no label' : k).join(' '), lang: x.lang || 'no language label', tech: x.tech })) : ['no audio tracks']]);
+    return out;
+  }
+
   // A profile from a file that is known to be right (one the platform accepted).
   function fromFile(mi, name) {
     const f = facts(mi), v = f.v || {}, uniq = k => [...new Set(f.audio.map(t => t[k]).filter(x => x != null && x !== '').map(String))];
     const key = Object.keys(C).find(k => C[k].p === v.colour_primaries && C[k].t === v.transfer_characteristics && C[k].m === v.matrix_coefficients);
-    const lay = f.audio.map(channels), known = lay.length && !lay.flat().includes('?');
+    const lay = f.audio.map(written), known = lay.length && !lay.flat().includes('?');
     return { name, note: '', containers: f.container ? [f.container] : [], codecs: f.codec ? [f.codec] : [], sizes: f.size ? [f.size] : [], fps: f.fps ? [f.fps] : [],
       cfr: v.FrameRate_Mode === 'CFR', scan: v.ScanType ? [v.ScanType] : [], bits: v.BitDepth ? [String(v.BitDepth)] : [], colors: key ? [key] : [],
       mastering: v.MasteringDisplay_Luminance ? 'required' : '', masteringPrimaries: v.MasteringDisplay_ColorPrimaries ? [v.MasteringDisplay_ColorPrimaries] : [], cll: v.MaxCLL ? 'required' : '',
       audioMode: 'exact', audioTracks: known ? lay.map(l => l.join(' ')) : [], audioFormats: uniq('Format'), audioRates: uniq('SamplingRate'), audioBits: uniq('BitDepth'),
       languages: uniq('Language'), needLang: f.audio.length > 0 && f.audio.every(t => t.Language), splitMono: false, startTC: f.tc || '' };
   }
-  return { run, facts, fromFile, nice };
+  return { run, facts, specs, fromFile, nice };
 })();
 if (typeof module !== 'undefined') module.exports = Check;

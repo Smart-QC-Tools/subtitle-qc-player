@@ -293,6 +293,8 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
 - `check.js` (pure rules, runs in Node), `profiles.js` (built-in profiles, only what a published spec says; what it leaves
   open is unset or amber), `app.js`, `page.src.html`; `python3 web/delivery/build.py` → one self-contained page. Engine:
   mediainfo.js 0.3.9 from npm (checksum pinned, `vendor/` not committed). Page CSP allows no network.
+- Every file lists its basic specs, flagged or not (user's wish; `Check.specs`, neutral colors; "Show specs" hides them): file, video,
+  color, HDR, one line per audio track with channel labels and language (neighbouring mono tracks share a line). In the report too.
 - Two menus: Client (platform) → Format (`client` + `name` in a profile; the user's own sit under the same client; last format per
   client remembered).
 - Profiles: user's own in localStorage (`delivery:profiles`), export / import as JSON, "New from a file…" takes an accepted

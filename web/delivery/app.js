@@ -52,6 +52,10 @@ async function dropped(dt) {
 /* ---- results ---- */
 const counts = r => [r.err && `${r.err} wrong`, r.warn && `${r.warn} to check`].filter(Boolean).join(', ');
 const summary = f => [f.codec, f.size.replace('x', ' × '), f.fps && f.fps + ' fps', f.v && [f.v.colour_primaries, f.v.transfer_characteristics, f.v.matrix_coefficients].map(Check.nice).join(' / '), f.audio.length + (f.audio.length === 1 ? ' audio track' : ' audio tracks')].filter(Boolean).join(' · ');
+const specHtml = f => '<dl class="spec">' + Check.specs(f).map(([k, lines]) => `<dt>${k}</dt><dd>` + (typeof lines[0] === 'object' ?
+  '<div class="trk">' + lines.map(t => `<span>${esc(t.track)}</span><span>${esc(t.kind)}</span><b>${esc(t.labels)}</b><span>${esc(t.lang)}</span><span>${esc(t.tech)}</span>`).join('') + '</div>' : esc(lines[0])) + '</dd>').join('') + '</dl>';
+const specText = f => Check.specs(f).flatMap(([k, lines]) => lines.map((l, i) => '  ' + (i ? '' : k).padEnd(7) + (typeof l === 'object' ? [l.track, l.kind, l.labels, l.lang, l.tech].join(' · ') : l))).join('\n') + '\n';
+let showSpecs = store.get('specs', true);
 const HEAD = '<colgroup><col class="a"><col class="b"><col class="c"><col></colgroup><tr><th>Check</th><th>In the file</th><th>Expected</th><th>Why it matters</th></tr>';
 const tr = r => `<tr class="${r.state}"><td>${esc(r.label)}</td><td>${esc(r.found)}</td><td>${esc(r.want)}</td><td class="y">${esc(r.why)}</td></tr>`;
 function rawText(mi) { return mi.media.track.map(t => t['@type'] + (t['@typeorder'] ? ' #' + t['@typeorder'] : '') + '\n' + Object.entries(t).filter(([k, v]) => k[0] !== '@' && typeof v !== 'object' && !/_Url$|_List$/.test(k)).map(([k, v]) => '  ' + k.padEnd(42) + v).join('\n')).join('\n\n'); }
@@ -65,7 +69,7 @@ function render() {
     r.err ? bad++ : r.warn ? amber++ : ok++;
     let last = '';
     const body = it.open ? r.rows.map(x => (x.area !== last ? `<tr class="sec"><td colspan="4">${last = x.area}</td></tr>` : '') + tr(x)).join('') : flagged.map(tr).join('');
-    return `<div class="file"><div class="fh"><span class="nm">${esc(it.f.name)}</span><span class="st ${r.err ? 'err' : r.warn ? 'warn' : 'ok'}">${counts(r) || (p.id === 'none' ? '✓ Nothing stands out' : '✓ Matches')}</span><span class="sp">${esc(summary(r.facts))}</span></div>` +
+    return `<div class="file"><div class="fh"><span class="nm">${esc(it.f.name)}</span><span class="st ${r.err ? 'err' : r.warn ? 'warn' : 'ok'}">${counts(r) || (p.id === 'none' ? '✓ Nothing stands out' : '✓ Matches')}</span>${showSpecs ? '' : `<span class="sp">${esc(summary(r.facts))}</span>`}</div>` + (showSpecs ? specHtml(r.facts) : '') +
       (body ? `<table>${HEAD}${body}</table>` : '') +
       `<div class="ff"><button class="text" data-a="open" data-i="${i}">${it.open ? 'Show only what stands out' : `Show all ${r.rows.length} checks`}</button><button class="text" data-a="raw" data-i="${i}">${it.raw ? 'Hide MediaInfo' : 'Full MediaInfo'}</button><button class="text" data-a="prof" data-i="${i}">Make a profile from this file</button></div>` +
       (it.raw ? `<pre>${esc(rawText(it.mi))}</pre>` : '') + '</div>';
@@ -74,7 +78,7 @@ function render() {
 }
 $('files').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const it = files[b.dataset.i]; if (b.dataset.a === 'prof') return openEditor(fromFile(it.mi, it.f.name.replace(/\.[^.]+$/, ''))); it[b.dataset.a] = !it[b.dataset.a]; render(); };
 function report() {
-  return `Delivery Check · ${title(cur())}\n` + files.map(it => `\n${it.f.name}\n` + (it.fail ? '  Could not be read: ' + it.fail : !it.mi ? '  Not read yet' : it.res.rows.filter(r => /err|warn/.test(r.state)).map(r => `  ${r.state === 'err' ? 'ERROR' : 'CHECK'}  ${r.label}: ${r.found}${r.want ? ` (expected: ${r.want})` : ''}`).join('\n') || (cur().id === 'none' ? '  OK, nothing stands out' : '  OK, matches the profile'))).join('\n') + '\n';
+  return `Delivery Check · ${title(cur())}\n` + files.map(it => `\n${it.f.name}\n` + (it.fail ? '  Could not be read: ' + it.fail : !it.mi ? '  Not read yet' : (showSpecs ? specText(it.res.facts) : '') + (it.res.rows.filter(r => /err|warn/.test(r.state)).map(r => `  ${r.state === 'err' ? 'ERROR' : 'CHECK'}  ${r.label}: ${r.found}${r.want ? ` (expected: ${r.want})` : ''}`).join('\n') || (cur().id === 'none' ? '  OK, nothing stands out' : '  OK, matches the profile')))).join('\n') + '\n';
 }
 $('copy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(report()); } catch (e) { const t = document.body.appendChild(Object.assign(document.createElement('textarea'), { value: report() })); t.select(); ok = document.execCommand('copy'); t.remove(); } $('copy').textContent = ok ? 'Copied' : 'Couldn’t copy'; setTimeout(() => $('copy').textContent = 'Copy report', 1500); };
 
@@ -154,6 +158,7 @@ $('inP').onchange = async e => { const f = e.target.files[0]; e.target.value = '
 $('prof').onchange = profileChanged; $('client').onchange = () => fillFormats(); $('about').onclick = () => $('ab').showModal();
 $('pickF').onclick = $('addF').onclick = () => $('inF').click(); $('pickD').onclick = $('addD').onclick = () => $('inD').click();
 $('inF').onchange = e => { add(e.target.files); e.target.value = ''; }; $('inD').onchange = e => { add(e.target.files, true); e.target.value = ''; };
+$('specs').checked = showSpecs; $('specs').onchange = e => { showSpecs = e.target.checked; store.set('specs', showSpecs); render(); };
 $('clear').onclick = () => { files = []; render(); };
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
 addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); if (!document.querySelector('dialog[open]')) dropped(e.dataTransfer); });
