@@ -1,0 +1,147 @@
+const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('delivery:' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('delivery:' + k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+let mine = store.get('profiles', []), files = [], engine = null, queue = Promise.resolve();
+const NO_PROFILE = { id: 'none', name: 'No profile (only what looks inconsistent)', note: 'Checks the file against itself: missing or mismatched colour tags, HDR metadata, channel labels, languages, lengths.' };
+const all = () => [NO_PROFILE, ...mine, ...BUILTIN], cur = () => all().find(p => p.id === $('prof').value) || NO_PROFILE;
+
+function fillProfiles(sel) {
+  const o = p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`;
+  $('prof').innerHTML = (mine.length ? `<optgroup label="Your profiles">${mine.map(o).join('')}</optgroup>` : '') + `<optgroup label="From published specs">${BUILTIN.map(o).join('')}</optgroup>` + o(NO_PROFILE);
+  $('prof').value = all().some(p => p.id === sel) ? sel : BUILTIN[0].id;
+  profileChanged();
+}
+function profileChanged() {
+  const p = cur(); store.set('last', p.id); $('note').textContent = p.note || ''; $('note').hidden = !p.note;
+  $('edit').textContent = p.id === 'none' ? 'New profile' : mine.includes(p) ? 'Edit profile' : 'Edit a copy'; render();
+}
+
+/* ---- reading ---- */
+const MEDIA = /\.(mov|mp4|m4v|mxf|mkv|mpg|mpeg|m2ts|ts|avi|webm|wav|w64)$/i;
+const getEngine = () => engine || (engine = MediaInfo.mediaInfoFactory({ format: 'object', full: true, locateFile: () => 'data:application/wasm;base64,' + WASM_B64 }).catch(e => { engine = null; throw e; }));
+const analyse = async f => { const m = await getEngine(); return m.analyzeData(() => f.size, async (n, o) => new Uint8Array(await f.slice(o, o + n).arrayBuffer())); };
+function add(list, folder) {
+  for (const f of [...list].filter(f => !f.name.startsWith('.') && (!folder || MEDIA.test(f.name))).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))) {
+    if (files.some(x => x.f.name === f.name && x.f.size === f.size && x.f.lastModified === f.lastModified)) continue;
+    const it = { f, open: false, raw: false }; files.push(it);
+    queue = queue.then(async () => { if (!files.includes(it)) return; try { it.mi = await analyse(f); if (!it.mi.media || it.mi.media.track.length < 2) throw new Error('not a video or audio file that MediaInfo can read'); } catch (e) { it.mi = null; it.fail = e.message || String(e); } render(); });
+  }
+  render();
+}
+async function dropped(dt) {
+  const out = [], loose = [], ents = [...dt.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const file = e => new Promise((r, j) => e.file(r, j));
+  const walk = async e => { if (e.isFile) out.push(await file(e)); else { const rd = e.createReader(); for (;;) { const b = await new Promise((r, j) => rd.readEntries(r, j)); if (!b.length) break; for (const x of b) await walk(x); } } };
+  if (!ents.length) return add(dt.files);
+  for (const e of ents) { try { if (e.isFile) loose.push(await file(e)); else await walk(e); } catch (x) {} }
+  add(loose); add(out, true);
+}
+
+/* ---- results ---- */
+const counts = r => [r.err && `${r.err} wrong`, r.warn && `${r.warn} to check`].filter(Boolean).join(', ');
+const summary = f => [f.codec, f.size.replace('x', ' × '), f.fps && f.fps + ' fps', f.v && [f.v.colour_primaries, f.v.transfer_characteristics, f.v.matrix_coefficients].map(Check.nice).join(' / '), f.audio.length + (f.audio.length === 1 ? ' audio track' : ' audio tracks')].filter(Boolean).join(' · ');
+const HEAD = '<colgroup><col class="a"><col class="b"><col class="c"><col></colgroup><tr><th>Check</th><th>In the file</th><th>Expected</th><th>Why it matters</th></tr>';
+const tr = r => `<tr class="${r.state}"><td>${esc(r.label)}</td><td>${esc(r.found)}</td><td>${esc(r.want)}</td><td class="y">${esc(r.why)}</td></tr>`;
+function rawText(mi) { return mi.media.track.map(t => t['@type'] + (t['@typeorder'] ? ' #' + t['@typeorder'] : '') + '\n' + Object.entries(t).filter(([k, v]) => k[0] !== '@' && typeof v !== 'object' && !/_Url$|_List$/.test(k)).map(([k, v]) => '  ' + k.padEnd(42) + v).join('\n')).join('\n\n'); }
+function render() {
+  const p = cur(); $('bar').hidden = $('ft').hidden = !files.length; $('drop').hidden = !!files.length;
+  let bad = 0, amber = 0, ok = 0, wait = 0, fail = 0;
+  $('files').innerHTML = files.map((it, i) => {
+    if (it.fail) { fail++; return `<div class="file"><div class="fh"><span class="nm">${esc(it.f.name)}</span><span class="st err">Couldn’t read</span><span class="sp">${esc(it.fail)}</span></div></div>`; }
+    if (!it.mi) { wait++; return `<div class="file"><div class="fh"><span class="nm">${esc(it.f.name)}</span><span class="st dim">Reading…</span></div></div>`; }
+    const r = it.res = Check.run(it.mi, p), flagged = r.rows.filter(x => x.state === 'err' || x.state === 'warn').sort((a, b) => (a.state === 'warn') - (b.state === 'warn'));
+    r.err ? bad++ : r.warn ? amber++ : ok++;
+    let last = '';
+    const body = it.open ? r.rows.map(x => (x.area !== last ? `<tr class="sec"><td colspan="4">${last = x.area}</td></tr>` : '') + tr(x)).join('') : flagged.map(tr).join('');
+    return `<div class="file"><div class="fh"><span class="nm">${esc(it.f.name)}</span><span class="st ${r.err ? 'err' : r.warn ? 'warn' : 'ok'}">${counts(r) || (p.id === 'none' ? '✓ Nothing stands out' : '✓ Matches')}</span><span class="sp">${esc(summary(r.facts))}</span></div>` +
+      (body ? `<table>${HEAD}${body}</table>` : '') +
+      `<div class="ff"><button class="text" data-a="open" data-i="${i}">${it.open ? 'Show only what stands out' : `Show all ${r.rows.length} checks`}</button><button class="text" data-a="raw" data-i="${i}">${it.raw ? 'Hide MediaInfo' : 'Full MediaInfo'}</button><button class="text" data-a="prof" data-i="${i}">Make a profile from this file</button></div>` +
+      (it.raw ? `<pre>${esc(rawText(it.mi))}</pre>` : '') + '</div>';
+  }).join('');
+  $('sum').textContent = [wait && `Reading ${wait}…`, bad && `${bad} with errors`, amber && `${amber} to check`, ok && `${ok} OK`, fail && `${fail} unreadable`].filter(Boolean).join(' · ');
+}
+$('files').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const it = files[b.dataset.i]; if (b.dataset.a === 'prof') return openEditor(Check.fromFile(it.mi, it.f.name.replace(/\.[^.]+$/, ''))); it[b.dataset.a] = !it[b.dataset.a]; render(); };
+function report() {
+  return `Delivery Check · ${cur().name}\n` + files.map(it => `\n${it.f.name}\n` + (it.fail ? '  Could not be read: ' + it.fail : !it.mi ? '  Not read yet' : it.res.rows.filter(r => /err|warn/.test(r.state)).map(r => `  ${r.state === 'err' ? 'ERROR' : 'CHECK'}  ${r.label}: ${r.found}${r.want ? ` (expected: ${r.want})` : ''}`).join('\n') || (cur().id === 'none' ? '  OK, nothing stands out' : '  OK, matches the profile'))).join('\n') + '\n';
+}
+$('copy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(report()); } catch (e) { const t = document.body.appendChild(Object.assign(document.createElement('textarea'), { value: report() })); t.select(); ok = document.execCommand('copy'); t.remove(); } $('copy').textContent = ok ? 'Copied' : 'Couldn’t copy'; setTimeout(() => $('copy').textContent = 'Copy report', 1500); };
+
+/* ---- profile editor ---- */
+const csv = s => s.split(',').map(x => x.trim()).filter(Boolean);
+const FIELDS = [
+  ['File and picture'],
+  ['containers', 'Container', 'cks', ['MOV', 'MXF', 'MP4']],
+  ['codecs', 'Codec', 'cks', ['ProRes 4444 XQ', 'ProRes 4444', 'ProRes 422 HQ', 'ProRes 422', 'H.264', 'HEVC', 'JPEG 2000']],
+  ['sizes', 'Picture size', 'cks', ['3840x2160', '4096x2160', '1920x1080']],
+  ['fps', 'Frame rate', 'cks', ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60']],
+  ['scan', 'Scan', 'cks', ['Progressive', 'Interlaced']],
+  ['bits', 'Bit depth', 'cks', ['8', '10', '12'], 'ProRes files usually don’t state it, so MediaInfo can’t confirm it: they will show amber.'],
+  ['minMbps', 'Lowest bit rate', 'num', 'Mbps'],
+  ['startTC', 'Start timecode', 'text', 'e.g. 00:59:00:00'],
+  ['cfr', '', 'one', 'Constant frame rate required'],
+  ['Colour and HDR'],
+  ['colours', 'Allowed', 'cks', Object.keys(COLOURS)],
+  ['coloursMaybe', 'Show in amber', 'cks', Object.keys(COLOURS), 'Not clearly allowed: flagged as worth a look instead of wrong.'],
+  ['mastering', 'Mastering display', 'sel'], ['masteringPrimaries', 'Mastering primaries', 'cks', ['Display P3', 'BT.2020', 'BT.709']], ['cll', 'MaxCLL / MaxFALL', 'sel'],
+  ['Audio'],
+  ['audioTracks', 'Track layout', 'area', 'L R C LFE Ls Rs\nL R', 'One line per track, channels in order. Example: 5.1, then stereo.'],
+  ['audioMode', 'The list is', 'mode'],
+  ['splitMono', '', 'one', 'Also accept the same channels, in the same order, as separate mono tracks'],
+  ['audioFormats', 'Codec', 'cks', ['PCM', 'AAC', 'AC-3', 'E-AC-3']], ['audioRates', 'Sample rate (Hz)', 'cks', ['48000', '96000']], ['audioBits', 'Bit depth', 'cks', ['16', '24']],
+  ['languages', 'Languages', 'csv', 'e.g. en, fr'], ['needLang', '', 'one', 'Every audio track must have a language label (otherwise amber)'],
+  ['Notes'], ['note', 'Note', 'area', 'Where the spec came from, what to check by hand'],
+];
+let editing = null;
+function openEditor(p) {
+  editing = p; const lab = v => COLOURS[v] ? COLOURS[v].name : Check.nice(v).replace(/^(\d+)x(\d+)$/, '$1 × $2');
+  $('edT').textContent = p.id ? 'Edit profile' : 'New profile'; $('del').hidden = !p.id;
+  $('edB').innerHTML = `<div class="r"><span>Name</span><input type="text" id="e_name" aria-label="Name" value="${esc(p.name)}"></div>` + FIELDS.map(([k, label, type, opt, hint]) => {
+    if (!label && !type) return `<h3>${k}</h3>`;
+    const v = p[k], id = 'e_' + k, al = `aria-label="${esc(label)}"`; let h = '';
+    if (type === 'cks') h = `<div class="cks" id="${id}">` + [...new Set([...opt, ...(v || []).map(String)])].map(o => `<label><input type="checkbox" value="${esc(o)}" ${(v || []).map(String).includes(o) ? 'checked' : ''}>${esc(lab(o))}</label>`).join('') + '</div>';
+    if (type === 'one') h = `<div class="cks"><label><input type="checkbox" id="${id}" ${v ? 'checked' : ''}>${opt}</label></div>`;
+    if (type === 'num') h = `<div><input type="number" min="0" id="${id}" ${al} value="${v || ''}" style="width:100px"> ${opt}</div>`;
+    if (type === 'text') h = `<input type="text" id="${id}" ${al} placeholder="${opt}" value="${esc(v)}">`;
+    if (type === 'csv') h = `<input type="text" id="${id}" ${al} placeholder="${opt}" value="${esc((v || []).join(', '))}">`;
+    if (type === 'area') h = `<textarea id="${id}" ${al} rows="3" placeholder="${opt}">${esc(Array.isArray(v) ? v.join('\n') : v)}</textarea>`;
+    if (type === 'sel') h = `<select id="${id}" ${al}>${[['', 'Amber if missing from a PQ file'], ['warn', 'Amber if missing'], ['required', 'Red if missing']].map(([a, b]) => `<option value="${a}" ${(v || '') === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+    if (type === 'mode') h = `<select id="${id}" ${al}>${[['exact', 'exactly these tracks, in this order'], ['any', 'the layouts allowed for any track']].map(([a, b]) => `<option value="${a}" ${(v || 'exact') === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+    return `<div class="r"><span>${label}</span><div>${h}${hint ? `<small>${hint}</small>` : ''}</div></div>`;
+  }).join('') + '<p class="dim">Leave everything in a row unticked or empty to skip that check.</p>';
+  $('ed').showModal(); $('e_name').select();
+}
+function readEditor() {
+  const p = { id: editing.id, name: $('e_name').value.trim() || 'Untitled profile' };
+  for (const [k, label, type] of FIELDS) {
+    if (!type) continue; const el = $('e_' + k);
+    p[k] = type === 'cks' ? [...el.querySelectorAll(':checked')].map(x => x.value) : type === 'one' ? el.checked : type === 'num' ? +el.value || 0 : type === 'csv' ? csv(el.value) : k === 'audioTracks' ? el.value.split('\n').map(x => x.trim()).filter(Boolean) : el.value.trim();
+  }
+  return p;
+}
+const newId = () => 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const saveMine = () => { if (!store.set('profiles', mine)) alert('This browser won’t keep profiles for this page. Use Export to save them.'); };
+$('save').onclick = () => { const p = readEditor(); if (p.id) mine = mine.map(x => x.id === p.id ? p : x); else { p.id = newId(); mine.push(p); } saveMine(); $('ed').close(); fillProfiles(p.id); };
+$('cancel').onclick = () => $('ed').close();
+$('del').onclick = () => { if (!confirm(`Delete “${editing.name}”?`)) return; mine = mine.filter(x => x.id !== editing.id); saveMine(); $('ed').close(); fillProfiles(); };
+$('exp').onclick = () => { const p = readEditor(); delete p.id; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'delivery-check-profile', v: 1, profiles: [p] }, null, 2)], { type: 'application/json' })); a.download = p.name.replace(/[\/\\:*?"<>|]+/g, '-') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+$('imp').onclick = () => $('inJ').click();
+// Imported files are data from someone else: keep known fields of the expected type only.
+function cleanProfile(x) {
+  const p = { id: newId(), name: String(x.name || 'Imported profile').slice(0, 200) };
+  for (const [k, label, type] of FIELDS) { if (!type || x[k] == null) continue; const v = x[k];
+    if (['cks', 'csv'].includes(type) || k === 'audioTracks') { if (Array.isArray(v)) p[k] = v.map(String); } else p[k] = type === 'one' ? !!v : type === 'num' ? +v || 0 : String(v); }
+  return p;
+}
+$('inJ').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (d.format !== 'delivery-check-profile' || !Array.isArray(d.profiles) || !d.profiles.length) throw 0; const ps = d.profiles.map(cleanProfile); mine.push(...ps); saveMine(); $('ed').close(); fillProfiles(ps[0].id); } catch (x) { alert('That isn’t a Delivery Check profile.'); } };
+$('edit').onclick = () => { const p = cur(); if (mine.includes(p)) return openEditor(p); const c = JSON.parse(JSON.stringify(p)); delete c.id; c.name = p.id === 'none' ? 'New profile' : p.name + ' (my copy)'; if (p.id === 'none') c.note = ''; openEditor(c); };
+$('more').onclick = () => $('inP').click();
+$('inP').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const job = queue.then(() => analyse(f)); queue = job.catch(() => {}); try { openEditor(Check.fromFile(await job, f.name.replace(/\.[^.]+$/, ''))); } catch (x) { alert('Couldn’t read that file.'); } };
+
+$('prof').onchange = profileChanged; $('about').onclick = () => $('ab').showModal();
+$('pickF').onclick = $('addF').onclick = () => $('inF').click(); $('pickD').onclick = $('addD').onclick = () => $('inD').click();
+$('inF').onchange = e => { add(e.target.files); e.target.value = ''; }; $('inD').onchange = e => { add(e.target.files, true); e.target.value = ''; };
+$('clear').onclick = () => { files = []; render(); };
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); if (!document.querySelector('dialog[open]')) dropped(e.dataTransfer); });
+// inside Smart QC Tools (an iframe there): the Home button goes back to its start screen
+if (parent !== window) { $('home').hidden = false; $('home').onclick = () => parent.postMessage('delivery:home', '*'); }
+fillProfiles(store.get('last', ''));

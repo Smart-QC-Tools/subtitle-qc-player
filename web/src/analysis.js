@@ -830,9 +830,10 @@ const Home = (() => {
   const el = () => document.getElementById('home');
   function show() {
     const h = el(); if (!h || window.__selftest) return;
-    Analysis.close();
+    Analysis.close(); Delivery.close();
     const v = HandleStore.cache.videos, s = HandleStore.cache.subs;
-    for (const [id, t] of [['homeVer', SUITE_VERSION], ['homeQcVer', APP_VERSION], ['homeAnaVer', ANALYSIS_VERSION]]) { const e = document.getElementById(id); if (e) e.textContent = t; }
+    for (const [id, t] of [['homeVer', SUITE_VERSION], ['homeQcVer', APP_VERSION], ['homeAnaVer', ANALYSIS_VERSION], ['homeDelVer', DELIVERY_VERSION]]) { const e = document.getElementById(id); if (e) e.textContent = t; }
+    const d = document.getElementById('homeDel'); if (d) d.hidden = !Delivery.available;
     const q = document.getElementById('homeQcLast');
     if (q) q.textContent = v || s ? 'Last folders: ' + [v && v.name, s && s.name].filter(Boolean).join(' · ') : '';
     const a = document.getElementById('homeAnaLast');
@@ -852,11 +853,13 @@ const Home = (() => {
   // (restoring a tab after a refresh isn't a new choice: it doesn't change what a new tab opens with)
   function goQc(restore) { if (restore !== true) remember('qc'); hide(); Analysis.close(); }
   function goAnalysis(restore) { if (NATIVE) { Native.post('analysisOpen'); return; } if (restore !== true) remember('analysis'); hide(); Analysis.open(); }
+  function goDelivery(restore) { if (!Delivery.available) return show(); if (restore !== true) remember('delivery'); hide(); Analysis.close(); Delivery.open(); }
   function goHome() { remember('home'); show(); }
   document.addEventListener('DOMContentLoaded', () => {
     const h = el(); if (!h) return;
     document.getElementById('homeQc').onclick = () => goQc();
     document.getElementById('homeAna').onclick = () => goAnalysis();
+    document.getElementById('homeDel').onclick = () => goDelivery();
     const hb = document.getElementById('homeBtn'); if (hb) hb.onclick = goHome;
     const ab = document.getElementById('anaBtn'); if (ab) ab.onclick = () => goAnalysis();
     if (NATIVE) Native.on('showHome', show);
@@ -864,7 +867,7 @@ const Home = (() => {
     const start = () => {
       const a = NATIVE ? null : lastApp();
       if (a && !NATIVE) try { sessionStorage.setItem(LAST, a); } catch (e) { /* */ }   // this tab keeps it from now on
-      if (a === 'qc') goQc(true); else if (a === 'analysis') goAnalysis(true); else show();
+      if (a === 'qc') goQc(true); else if (a === 'analysis') goAnalysis(true); else if (a === 'delivery') goDelivery(true); else show();
     };
     Promise.all([HandleStore.load('videos'), HandleStore.load('subs'), NATIVE ? null : HandleStore.load('analysis')]).then(start, start);
     setTimeout(() => { if (window.__selftest) hide(); }, 0);   // the self-test drives the QC page

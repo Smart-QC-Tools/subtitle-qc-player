@@ -283,3 +283,16 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
   moving; back-to-back cards in one spot merge into one piece. Now used by the web Video Analysis. Mac app: later
   (user can't install new versions right away); idea: same model via Core ML instead of Vision text reading.
 - Other open question from earlier: make playback follow the audio channel menu for multi-mono files (unanswered).
+
+## Delivery Check (`web/delivery/`, third app of the suite)
+- Compares video files with a delivery profile (container, codec, size, colour / HDR tags, mastering, MaxCLL, audio
+  layout, labels, languages) and shows only what stands out; "Show all checks" / "Full MediaInfo" for the rest. Came from
+  a rejection: P3 D65 + PQ + Rec.709 matrix "does not comply with the HDR specifications" (platform unconfirmed, maybe Amazon).
+- `check.js` (pure rules, runs in Node), `profiles.js` (built-in profiles, only what a published spec says; what it leaves
+  open is unset or amber), `app.js`, `page.src.html`; `python3 web/delivery/build.py` → one self-contained page. Engine:
+  mediainfo.js 0.3.9 from npm (checksum pinned, `vendor/` not committed). Page CSP allows no network.
+- In the suite: `src/delivery.js` shows that page in an iframe (srcdoc), Home posts `delivery:home`. Only in the web build
+  (`TEXT_MODEL=1`, or `DELIVERY=1` for a quick local build); empty in the Mac app's page, where the card stays hidden.
+- Profiles: user's own in localStorage (`delivery:profiles`), export / import as JSON, "New from a file…" takes an accepted
+  master as the reference. Apple: P3 D65 primaries go with a Rec.709 matrix; Google: Rec.2020 for both; Amazon states no
+  matrix and lists both primaries, so P3 is amber there. Specs were read through web search, not opened directly.

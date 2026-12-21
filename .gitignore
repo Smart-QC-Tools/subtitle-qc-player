@@ -5,3 +5,5 @@ web/src/player.js
 __pycache__/
 web/labs/dist/
 web/labs/vendor/
+web/delivery/vendor/
+web/delivery/dist/

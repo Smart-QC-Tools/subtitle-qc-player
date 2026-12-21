@@ -394,6 +394,11 @@ html.native #anaBtn{display:none}
 #home{position:fixed;inset:0;z-index:95;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
 #home[hidden]{display:none}
 .home-in{width:min(860px,100%)}
+.home-in:has(#homeDel:not([hidden])){width:min(1240px,100%)}
+.home-in:has(#homeDel:not([hidden])) .home-cards{grid-template-columns:repeat(3,1fr)}
+#homeDel[hidden]{display:none}
+#deliveryFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:94;background:var(--panel)}
+#deliveryFrame[hidden]{display:none}
 .home-title{font-size:22px;font-weight:650;margin:0 0 22px;color:var(--text)}
 .home-ver{font-size:12px;font-weight:500;color:var(--dim);margin-left:8px;letter-spacing:.3px}
 .home-cards{display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -406,7 +411,7 @@ html.native #anaBtn{display:none}
 .home-card b{font-size:19px;font-weight:650}
 .hc-d{font-size:13.5px;line-height:1.45;color:#b4bac4}
 .hc-last{margin-top:auto;padding-top:10px;font-size:12px;color:var(--dim);min-height:1em}
-@media (max-width:640px){.home-cards{grid-template-columns:1fr}}
+@media (max-width:640px){.home-cards,.home-in:has(#homeDel:not([hidden])) .home-cards{grid-template-columns:1fr}}
 .home-btn{display:inline-flex;align-items:center;gap:6px;color:#aab0ba;margin-right:12px}
 .home-btn:hover{color:#a9caff}
 .home-btn svg{width:28px;height:28px;stroke-width:1.6}
@@ -670,6 +675,11 @@ body.ev-expanded .ev-detail{display:flex;flex-direction:column;justify-content:c
         <b>Video Analysis <span class="hc-ver" id="homeAnaVer"></span></b>
         <span class="hc-d">Find on-screen text and commercial blacks in a folder of videos. Results go in a VideoMarkers folder, for QC.</span>
         <span class="hc-last" id="homeAnaLast"></span>
+      </button>
+      <button class="home-card" id="homeDel" hidden>
+        <img class="hc-logo" src="__ICON_DELIVERY__" width="80" height="80" alt="">
+        <b>Delivery Check <span class="hc-ver" id="homeDelVer"></span></b>
+        <span class="hc-d">Check video files against a delivery profile: format, colour and HDR tags, audio layout and labels. Shows only what stands out.</span>
       </button>
     </div>
   </div>
