@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Downloads</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #111317; color: #e6e8eb; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px; }
+  h1 { font-size: 22px; margin: 0 0 24px; }
+  h2 { font-size: 15px; margin: 28px 0 4px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 8px 0; border-top: 1px solid #2a2e35; }
+  a { color: #7fb0ff; overflow-wrap: anywhere; }
+  li a { flex: 1 1 260px; }
+  li span { color: #9aa1ab; }
+  .kind { flex: 0 0 170px; }
+  .info { flex: 0 0 180px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Downloads</h1>
+
+  <h2>Subtitle QC Player 1.0.0</h2>
+  <ul>
+    <li><a href="https://github.com/Smart-QC-Tools/subtitle-qc-player/releases/download/v1.0.0/Subtitle-QC-Player.zip">Subtitle-QC-Player.zip</a><span class="kind">Mac app</span><span class="info">0.6 MB</span></li>
+    <li><a href="https://github.com/Smart-QC-Tools/subtitle-qc-player/releases/download/v1.0.0/Subtitle_QC_Player.html">Subtitle_QC_Player.html</a><span class="kind">Web version</span><span class="info">0.7 MB</span></li>
+  </ul>
+
+  <h2>Smart QC Tools 1.0.0 (Subtitle QC Player + Video Analysis)</h2>
+  <ul>
+    <li><a href="https://github.com/Smart-QC-Tools/subtitle-qc-player/releases/download/analysis-preview/Smart-QC-Tools.zip">Smart-QC-Tools.zip</a><span class="kind">Mac app</span><span class="info">0.8 MB</span></li>
+    <li><a href="https://github.com/Smart-QC-Tools/subtitle-qc-player/releases/download/analysis-preview/Smart_QC_Tools.html">Smart_QC_Tools.html</a><span class="kind">Web version</span><span class="info">35.3 MB</span></li>
+  </ul>
+
+  <h2>Delivery Check</h2>
+  <ul>
+    <li><a href="Delivery_Check.html" download>Delivery_Check.html</a><span class="kind">Web version</span><span class="info">3.4 MB</span></li>
+  </ul>
+
+  <h2>Labs (test pages)</h2>
+  <ul>
+    <li><a href="https://github.com/Smart-QC-Tools/subtitle-qc-player/releases/download/labs/Text_Detection_Lab.html">Text_Detection_Lab.html</a><span class="kind">Finding on-screen text</span><span class="info">34.6 MB</span></li>
+    <li><a href="https://github.com/Smart-QC-Tools/subtitle-qc-player/releases/download/labs/Analysis_Feasibility_Lab.html">Analysis_Feasibility_Lab.html</a><span class="kind">Reading video in Chrome</span><span class="info">0.5 MB</span></li>
+  </ul>
+</main>
+<script>
+// Current size and date of each release file; the sizes above stay if GitHub can't be reached.
+for (const tag of ['v1.0.0', 'analysis-preview', 'labs'])
+  fetch('https://api.github.com/repos/Smart-QC-Tools/subtitle-qc-player/releases/tags/' + tag).then(r => r.ok ? r.json() : null).then(rel => {
+    for (const a of (rel && rel.assets) || []) {
+      const link = [...document.querySelectorAll('li a')].find(x => x.href.endsWith('/' + tag + '/' + a.name));
+      if (link) link.parentNode.querySelector('.info').textContent = (a.size / 1048576).toFixed(1) + ' MB · ' + new Date(a.updated_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+  }).catch(() => {});
+</script>
+</body>
+</html>
