@@ -10,6 +10,9 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
   `preview.html` only forwards there (old links). No "In testing" note (removed 2026-11-26 at the user's request). Pages served from `main` `/docs`.
   `labs.html` = download page for the test pages in `web/labs/` (video-analysis branch; `labs.yml` builds them into
   the `labs` pre-release on every push there). Not linked from the other pages.
+- `docs/downloads.html` = plain list of every download (user, 2026-12-22: no descriptions or icons; the other pages stay as they
+  are, nothing links to it). Delivery Check has no release: its file is `docs/Delivery_Check.html`, copied from
+  `web/delivery/dist/` after a build; copy it again when Delivery Check changes. Add new downloads to this page.
 - Intro slide deck (Claude artifact, Slides type): https://claude.ai/artifact/855rermCmJDWnomiRFh5ay
   10 slides: 5 pitch + quick start (install, Conform, QC, keyboard) + "Good to know". Download page link on
   slides 6 (Install) and 10 (Good to know). Screenshots are from v1.0.0 with a made-up show "Harbor Lights".
