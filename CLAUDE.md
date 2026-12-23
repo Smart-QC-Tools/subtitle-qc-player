@@ -82,14 +82,16 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
   count as a badge; "All issues" (red + amber, not placement/top) first with a divider; zero-hit checks on a
   "✓ Clean: …" line. Mixed align is amber. No "Critical" filter.
   Names (user, 2026-12-01): Timing overlap, Text overlap, Outside video, Over black (amber), Possible text overlap,
-  Raised for no reason. Each filter in FILTERS (cueinfo.js) has `short`, `desc` (what it finds, **no values**: "more
+  Raised for no reason. Text overlap is **amber** since 2026-12-23 (text found in the picture can be part of the scene:
+  signs, monitors, so a hit is worth a look). Each filter in FILTERS (cueinfo.js) has `short`, `desc` (what it finds, **no values**: "more
   lines than allowed"), `group` (red / amber / other), `needs` (markers / flags): desc = button tooltip, tooltip of
   its name on the Clean line, and Help ▸ Subtitle checks ▸ Filters (`#helpFilters`, built from FILTERS). Filters that
   need markers never show without them (no button, not on the Clean line); with markers, the checks they cover are on
   the Clean line when they find nothing (`marks().has` {text, blacks, flags}). Event tooltips: "Overlaps" / "Very close to
   on-screen text (in – out)" (no px, user's wish).
-- Limits (Lines 2–4, CPS 3–40 default 25 amber only, CPL 10–60): plain blue values, drag or click-to-type.
-  Saved limits carry `v: 2`; older saved ones keep CPL / lines but CPS restarts at 25.
+- Limits (Lines 2–4, CPL 10–60): plain blue values, drag or click-to-type. Saved limits carry `v: 2`.
+  **No CPS flag** (user, 2026-12-23: too many hits, 40–50 CPS usually readable): no filter, no limit control, no Conform
+  count; `c.cpsOver` is always false. The CPS column stays (sortable).
 - Duration (seconds, same at any frame rate; `DUR` in cueinfo.js): amber under 0.65 s or over 7 s, red under 0.45 s or
   over 10 s. No "very short with a long line" flag any more. Filter buttons count red + amber; Duration is red when
   any hit is red.
@@ -178,7 +180,7 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
   (index `#ff5c5c`, min 3 px; waveform see-through .78). Hover label on the index adds "Credits 0:50 – 2:31" /
   "Commercial black". Help explains the colours. `Player.setAnalysisMarks(Analysis.marks(r))` from ui.js
   renderLibrary (only for the video in the player; carries cards with boxes, blacks, scannedTo), re-checks events.
-  Checks (cueinfo.js `analysisChecks`, only with analysis results): red "Text overlap" = the subtitle box
+  Checks (cueinfo.js `analysisChecks`, only with analysis results): amber "Text overlap" = the subtitle box
   (`subBox`) overlaps a card's box, or is less than **96 px at 1080p** from it (8.9% of the height up / down, 5% of the
   width to the side; user's rule 2026-12-01, `TEXT_MARGIN_PX`), while both are on screen (±0.2 s); the tooltip gives
   the distance ("About 78 px from…"). No "Near text" any more (merged into it). Amber "Over black" (runs across
