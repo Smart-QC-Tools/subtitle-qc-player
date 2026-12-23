@@ -122,7 +122,7 @@
     list.forEach((c, i) => {
       if (c.chars == null) c.chars = Array.from(c.text.replace(/\n/g, '')).length;
       c.cps = c.duration > 0 ? c.chars / c.duration : null;
-      c.cpsOver = c.cps != null && c.cps > CPS_LIMIT + 1e-9;
+      c.cpsOver = false;   // no CPS flag any more (user, 2026-12-23): fast events are usually readable; the CPS column stays
       const dur = isFinite(c.end) && isFinite(c.begin) ? c.end - c.begin : null;
       c.tooShort = dur != null && dur < DUR.shortBad - 1e-6;
       c.tooLong = dur != null && dur > DUR.longBad + 1e-6;
@@ -240,8 +240,6 @@
     if (c.tooShort) add('duration', `Short ${secs(c.duration)}s`, `Under ${DUR.shortBad}s on screen (${c.duration.toFixed(3)}s)`);
     else if (c.tooLong) add('duration', `Long ${secs(c.duration)}s`, `Over ${DUR.longBad}s on screen (${c.duration.toFixed(3)}s)`);
     if (c.hasSuspiciousChars) add('suspicious', 'Odd char', 'Contains an invisible / control / replacement character');
-    if (c.onText) { const t = c.onText, what = t.text ? `the ${t.kind} “${t.text}”` : 'on-screen text', when = `(${formatVideoTC(t.in)} – ${formatVideoTC(t.out)})`;
-      add('onText', 'Text overlap', `${t.px ? 'Very close to' : 'Overlaps'} ${what} ${when}`); }
     if (c.pastEnd) add('pastEnd', 'Outside video', `Still on screen after the video ends (the event ends ${formatVideoTC(c.end)}, the video at ${formatVideoTC(c.videoEnd)})`);
     return out;
   }
@@ -251,10 +249,12 @@
     if (c.mixedAlign) out.push({ key: 'mixed', text: 'Mixed align', title: 'Lines of this event are aligned differently', kind: 'warn' });
     if (c.shortWarn) out.push({ key: 'duration', text: `Short ${secs(c.duration)}s`, title: `Under ${DUR.shortWarn}s on screen (${c.duration.toFixed(3)}s)`, kind: 'warn' });
     if (c.longWarn) out.push({ key: 'duration', text: `Long ${secs(c.duration)}s`, title: `Over ${DUR.longWarn}s on screen (${c.duration.toFixed(3)}s)`, kind: 'warn' });
+    // amber (user, 2026-12-23): text found in the picture can be part of the scene (a sign, a monitor)
+    if (c.onText) { const t = c.onText, what = t.text ? `the ${t.kind} “${t.text}”` : 'on-screen text', when = `(${formatVideoTC(t.in)} – ${formatVideoTC(t.out)})`;
+      out.push({ key: 'onText', text: 'Text overlap', title: `${t.px ? 'Very close to' : 'Overlaps'} ${what} ${when}`, kind: 'warn' }); }
     if (c.overBlack) out.push({ key: 'overBlack', text: 'Over black', title: `Runs across the commercial black at ${formatVideoTC(c.overBlack.in)}`, kind: 'warn' });
     if (c.textHere) out.push({ key: 'textHere', text: 'Possible text overlap', title: `On-screen text around ${formatVideoTC(c.textHere.in)} – ${formatVideoTC(c.textHere.out)}, unverified position`, kind: 'warn' });
     if (c.raisedNoText) out.push({ key: 'raisedNoText', text: 'Raised for no reason', title: 'Raised or at the top, with no on-screen text at the time or close to it', kind: 'warn' });
-    if (c.cpsOver) out.push({ key: 'cps', text: `CPS ${c.cps.toFixed(1)}`, title: `Fast: ${c.cps.toFixed(1)} characters per second (limit ${CPS_LIMIT})`, kind: 'warn' });
     if (!c.gapWarn) return out;
     return [...out, { key: 'gap', text: 'Gap 1f', title: `1-frame gap before the next event (${formatVideoTC(c.gapNext)}): the subtitle blinks off for a single frame`, kind: 'warn' }];
   }
@@ -295,10 +295,9 @@
       desc: 'On screen too briefly or for too long: red when well outside the usual range, amber when just outside it.',
       test: c => !!(c.tooShort || c.tooLong || c.shortWarn || c.longWarn) }),
     F({ key: 'suspicious', label: 'Odd Chars', short: 'Odd chars', group: 'red', cls: 'f-issue', desc: 'An invisible or broken character: control characters, zero-width spaces, direction marks, a byte-order mark, or “�” (a sign of encoding damage).', test: c => !!c.hasSuspiciousChars }),
-    F({ key: 'onText', label: 'Text overlap', short: 'Text overlap', group: 'red', needs: 'markers', cls: 'f-issue', desc: 'While both are on screen, the subtitle (as this player draws it) covers on-screen text, or sits too close to it above, below or to the side.', test: c => !!c.onText }),
     F({ key: 'pastEnd', label: 'Outside video', short: 'Outside video', group: 'red', cls: 'f-issue', desc: 'Still on screen after the last frame of the video (with the current offset).', test: c => !!c.pastEnd }),
-    F({ key: 'cps', get label() { return `CPS > ${CPS_LIMIT}`; }, short: 'CPS', group: 'amber', cls: 'f-warn', desc: 'Reading speed over the CPS limit: all characters, spaces included, over the time on screen.', test: c => !!c.cpsOver }),
     F({ key: 'mixed', label: 'Mixed align', short: 'Mixed align', group: 'amber', cls: 'f-warn', desc: 'The lines of one event are aligned differently, or two events shown together are aligned differently.', test: c => !!c.mixedAlign }),
+    F({ key: 'onText', label: 'Text overlap', short: 'Text overlap', group: 'amber', needs: 'markers', cls: 'f-warn', desc: 'While both are on screen, the subtitle (as this player draws it) covers on-screen text, or sits too close to it above, below or to the side.', test: c => !!c.onText }),
     F({ key: 'overBlack', label: 'Over black', short: 'Over black', group: 'amber', needs: 'markers', cls: 'f-warn', desc: 'On screen across a commercial black.', test: c => !!c.overBlack }),
     F({ key: 'textHere', label: 'Possible text overlap', short: 'Possible text overlap', group: 'amber', needs: 'flags', cls: 'f-warn', desc: 'On-screen text, unverified position.', test: c => !!c.textHere }),
     F({ key: 'raisedNoText', label: 'Raised for no reason', short: 'Raised for no reason', group: 'amber', needs: 'markers', cls: 'f-warn', desc: 'Raised or at the top, with no on-screen text at the time or close to it.', test: c => !!c.raisedNoText }),

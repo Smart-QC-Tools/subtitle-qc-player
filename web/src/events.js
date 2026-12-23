@@ -115,7 +115,7 @@
       tr.appendChild(t);
       tr.appendChild(cell('ev-num' + (c.lineCount >= LINE_COUNT_THRESHOLD ? ' bad' : ''), String(c.lineCount)));
       tr.appendChild(cell('ev-num' + (c.charLimitExceeded ? ' bad' : ''), String(c.maxLineLength)));
-      tr.appendChild(cell('ev-num' + (c.cpsOver ? ' warn' : ''), c.cps != null ? c.cps.toFixed(1) : ''));
+      tr.appendChild(cell('ev-num', c.cps != null ? c.cps.toFixed(1) : ''));
       const [pt, pc] = placeText(c.placement);
       const pcell = cell(pc, pt);
       if (pt) pcell.title = placeText(c.placement, true)[0];
@@ -345,7 +345,7 @@
     const meta = row();
     item(meta, 'Lines', String(c.lineCount), c.lineCount >= LINE_COUNT_THRESHOLD ? 'bad' : '');
     item(meta, 'Characters', String(c.chars));
-    item(meta, 'CPS', c.cps != null ? c.cps.toFixed(1) : '—', c.cpsOver ? 'warn' : '');
+    item(meta, 'CPS', c.cps != null ? c.cps.toFixed(1) : '—', '');
     const [pt, pc] = placeText(p, true);
     item(meta, 'Placement', pt || 'Bottom · centre', pc);
     item(meta, 'Gap after', c.gap != null ? (Math.round(c.gap * fps()) < 100 ? `${Math.round(c.gap * fps())}f` : `${c.gap.toFixed(1)}s`) : '—', c.gap != null && c.gap < -0.001 ? 'bad' : c.gapWarn ? 'warn' : '');
@@ -369,7 +369,7 @@
   const clamp = (el, v) => Math.min(hi(el), Math.max(lo(el), Math.round(v)));
   function applyLimits() {
     const num = (el, cur) => { const v = Number(String(el.value).trim()); return el.value.trim() && isFinite(v) ? clamp(el, v) : cur; };
-    setLimits({ cps: num(limCps, CPS_LIMIT), cpl: num(limCpl, CHAR_LIMIT), lines: num(limLines, LINE_COUNT_THRESHOLD - 1) });
+    setLimits({ cpl: num(limCpl, CHAR_LIMIT), lines: num(limLines, LINE_COUNT_THRESHOLD - 1) });
     showLimits();
   }
   function stopEditing(el, apply) {
@@ -427,7 +427,7 @@
   // ---- Filter bar: a button only for checks that found something (an active filter keeps its button even
   // when it drops to 0); the checks that found nothing are listed on one quiet line with a green tick.
   // Checks listed as clean when they find nothing (the ones that need video markers or a video are left out).
-  const FB_CLEAN = ['chars', 'lines', 'overlap', 'duration', 'suspicious', 'mixed', 'cps', 'gaps'];
+  const FB_CLEAN = ['chars', 'lines', 'overlap', 'duration', 'suspicious', 'mixed', 'gaps'];
   function evDecorateFilters(bar, current) {
     const chips = [...bar.querySelectorAll('.filter-chip')];
     const clean = [];
