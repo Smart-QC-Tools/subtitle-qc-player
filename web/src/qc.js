@@ -409,7 +409,6 @@ function countChecks(r) {
   CueCheck.finalizeQcFlags(list);
   const n = f => list.filter(f).length;
   r.checks = {
-    cps: n(x => x.cpsOver),
     chars: n(x => x.charLimitExceeded),
     lines: n(x => x.lineCount >= CueCheck.LINE_COUNT_THRESHOLD),
     overlap: n(x => x.overlap),

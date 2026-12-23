@@ -611,7 +611,6 @@ body.ev-expanded .ev-detail{display:flex;flex-direction:column;justify-content:c
           <div class="sidebar-header"><span>Subtitle events</span><span class="sh-count" id="evCount"></span><span class="spacer"></span>
             <span class="ev-lim" title="Limits for the red flags, here and on the Conform page">
               <label title="Most lines allowed on screen (2–4). Drag up / down, or click and type">Lines <input type="text" inputmode="numeric" id="limLines" min="2" max="4" readonly></label>
-              <label title="Characters per second limit (3–40). Drag up / down, or click and type">CPS <input type="text" inputmode="numeric" id="limCps" min="3" max="40" readonly></label>
               <label title="Characters per line limit (10–60). Drag up / down, or click and type">CPL <input type="text" inputmode="numeric" id="limCpl" min="10" max="60" readonly></label></span>
 </div>
           <div class="search-bar">
@@ -707,7 +706,7 @@ body.ev-expanded .ev-detail{display:flex;flex-direction:column;justify-content:c
           </ul>
           <h4>Limits, filters, search</h4>
           <ul>
-            <li>Lines, CPS and CPL limits are set above the table and apply everywhere, including the Conform page. CPS counts every character, spaces included, over the time on screen.</li>
+            <li>Lines and CPL limits are set above the table and apply everywhere, including the Conform page. The CPS column (reading speed: every character, spaces included, over the time on screen) isn't flagged; sort by it to find the fastest events.</li>
             <li>Filters show only the events with that flag; click the active one again to show everything. Only checks that found something get a button; the rest are listed as clean underneath.</li>
             <li>All issues shows every event with a red or amber flag (placement and top are not included).</li>
             <li>Search is not case-sensitive. Paste an odd character to find more of it.</li>

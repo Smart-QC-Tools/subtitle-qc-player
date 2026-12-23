@@ -419,12 +419,12 @@ function renderLangFilter(list) {
 
 function cueChecksHtml(c) {
   if (!c) return '<span class="muted">—</span>';
-  const items = [['cps', 'S', `Over ${CueCheck.CPS_LIMIT} characters per second`], ['chars', 'C', `Over ${CueCheck.CHAR_LIMIT} characters on a line`], ['lines', 'L', `${CueCheck.LINE_COUNT_THRESHOLD}+ lines`],
+  const items = [['chars', 'C', `Over ${CueCheck.CHAR_LIMIT} characters on a line`], ['lines', 'L', `${CueCheck.LINE_COUNT_THRESHOLD}+ lines`],
     ['overlap', 'O', 'Timing overlaps'], ['duration', 'D', `Under ${CueCheck.DUR.shortWarn}s or over ${CueCheck.DUR.longWarn}s on screen (red under ${CueCheck.DUR.shortBad}s / over ${CueCheck.DUR.longBad}s)`],
     ['odd', '#', 'Invisible / odd characters'], ['mixed', 'M', 'Lines aligned differently within an event'],
     ['gaps', 'G', '1-frame gaps (the subtitle blinks off for a frame)'],
     ['raised', '↑', 'Raised'], ['side', '↔', 'Left / right-aligned']]
-    .filter(([k]) => c[k]).map(([k, t, title]) => `<span class="ft ${k === 'raised' || k === 'side' ? 'ft-place' : k === 'gaps' || k === 'cps' || k === 'mixed' || (k === 'duration' && !c.durationRed) ? 'ft-warn' : 'ft-issue'}" title="${esc(title)}: ${c[k]}">${t}<b>${c[k]}</b></span>`);
+    .filter(([k]) => c[k]).map(([k, t, title]) => `<span class="ft ${k === 'raised' || k === 'side' ? 'ft-place' : k === 'gaps' || k === 'mixed' || (k === 'duration' && !c.durationRed) ? 'ft-warn' : 'ft-issue'}" title="${esc(title)}: ${c[k]}">${t}<b>${c[k]}</b></span>`);
   return items.length ? items.join('') : '<span class="ok small">clean</span>';
 }
 
