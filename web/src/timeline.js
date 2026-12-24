@@ -848,6 +848,7 @@
       seekFrame(e.key === 'ArrowDown' && d ? Math.floor((d - 0.001) * fps()) : 0);
       return;
     }
+    if (typeof QCListNav !== 'undefined' && QCListNav.active) { QCListNav.move(e.key === 'ArrowDown' ? 1 : -1); return; }   // episodes
     stepEvent(e.key === 'ArrowDown' ? 1 : -1);
   }, true);
   document.addEventListener('keyup', (e) => {
