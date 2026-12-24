@@ -185,7 +185,9 @@
     if (evSort.key === th.dataset.sort) evSort.dir = -evSort.dir;
     else { evSort.key = th.dataset.sort; evSort.dir = th.dataset.sort === 'begin' ? 1 : -1; }
     sortEvents(); updateSortHeads(); evMarkPos();
-    evReveal(tlSelected, 'jump');
+    // a new order starts at the top (user, 2026-12-24); playing or ↑/↓ follow the playhead again from there
+    if (evWrap) evWrap.scrollTop = 0;
+    evRevealedSel = tlSelected;
   });
 
   // ---- keeping the selected row in sight
@@ -469,3 +471,11 @@
 
   window.Player.pause = () => { setSpeed(0); if (video && !video.paused) video.pause(); };
   window.Player.setLimits = setLimits;
+  // Another episode: no filter, no search (the sort order stays).
+  window.Player.resetFilters = () => {
+    const searching = !!(searchInput.value || searchQuery);
+    if (currentFilter === 'all' && !searching) return;
+    currentFilter = 'all';
+    if (searching) { searchQuery = ''; searchInput.value = ''; renderSidebarList(); updateSearchStatus(); }
+    renderFilterBar(); applyFilterVisibility();
+  };
