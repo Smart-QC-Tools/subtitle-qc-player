@@ -798,9 +798,10 @@
     if (k === 'l') { if (!e.repeat) stepSpeed(1); return; }
     if (e.altKey) return;   // ⌥ Option + ← / →: nothing (not a shortcut)
     const dir = k === 'ArrowRight' ? 1 : -1;
-    setSpeed(0);
-    if (e.shiftKey) seekTo(video.currentTime + dir * 300);   // Shift: 5 minutes
-    else { stepFrame(dir); return; }
+    if (e.shiftKey) {   // Shift: 5 minutes; playing (either way) keeps playing (user, 2026-12-24)
+      if (speed < 0 && rwRaf) { rwPos = Math.max(0, rwPos + dir * 300); video.currentTime = rwPos; }
+      else seekTo(video.currentTime + dir * 300);
+    } else { setSpeed(0); stepFrame(dir); return; }
     keepInView(); tlDirty = true;
   }, true);
   // Up / down arrows: previous / next subtitle event (only the events shown in the list, so a filter

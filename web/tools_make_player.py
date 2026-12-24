@@ -50,7 +50,8 @@ rep("""    overlay.style.width = video.clientWidth + 'px';
     overlay.style.left = Math.round(video.offsetLeft + w * SAFE) + 'px';
     overlay.style.top = Math.round(video.offsetTop + h * SAFE) + 'px';
     overlay.style.width = Math.round(w * (1 - 2 * SAFE)) + 'px';
-    overlay.style.height = Math.round(h * (1 - 2 * SAFE)) + 'px';""")
+    overlay.style.height = Math.round(h * (1 - 2 * SAFE)) + 'px';
+    placeFreeze();""")
 rep("    cueListContainer.appendChild(frag);","    cueListContainer.appendChild(frag);\n    reapplyTlSel();")
 rep("        video.currentTime = Math.max(0, video.currentTime - (e.shiftKey ? JUMP_STEP : FRAME_STEP));\n        forceRender();",
     "        if (e.shiftKey) { video.currentTime = Math.max(0, video.currentTime - JUMP_STEP); forceRender(); } else stepFrame(-1);")

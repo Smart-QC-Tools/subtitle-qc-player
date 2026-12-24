@@ -406,6 +406,8 @@ select:focus-visible{outline:2px solid rgba(111,168,255,.6);outline-offset:1px}
 .fallback-region{position:absolute;display:flex;flex-direction:column;line-height:1.25;overflow:visible}
 .fallback-line{color:#fff;padding:1px 10px;margin:1px 0;white-space:pre-line;max-width:100%}
 #stage video.nopic{aspect-ratio:16/9}
+#freezeFrame{position:absolute;object-fit:contain;pointer-events:none;background:#000}
+#freezeFrame[hidden]{display:none}
 .fallback-subs{position:absolute;left:5%;right:5%;bottom:13%;text-align:center;font-size:clamp(14px,3.2vw,28px);line-height:1.25;white-space:pre-line}
 .fallback-subs div{display:inline-block;background:rgba(0,0,0,.72);color:#fff;padding:2px 10px;margin:2px 0;border-radius:3px}
 .fallback-subs div+div{display:table;margin:2px auto}
