@@ -618,6 +618,28 @@
     transportBound = true;
     video.controls = false;
     video.addEventListener('play', onVideoPlay); video.addEventListener('pause', onVideoPause); video.addEventListener('ended', () => setSpeed(0));
+    // Safari (ProRes): after a jump while playing, its clock runs on before the new picture is decoded, so the first
+    // moments after the jump are skipped. There, playback holds at the jump until the new frame is shown, then goes on.
+    if (!NATIVE && typeof CHROMIUM !== 'undefined' && !CHROMIUM) {
+      let held = false;
+      video.addEventListener('seeking', () => {
+        if (held || video.paused || !(speed > 0)) return;
+        held = true; ownPause = true; video.pause();
+      });
+      video.addEventListener('seeked', () => {
+        if (!held || video.seeking) return;   // another jump on the way: wait for that one
+        let done = false;
+        const go = () => {
+          if (done) return; done = true;
+          if (!held || video.seeking) return;
+          held = false;
+          if (speed > 0 && video.paused) video.play().catch(() => {});
+        };
+        if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(go);
+        else if (video.readyState >= 3) go();
+        setTimeout(go, 600);   // in case no frame callback comes
+      });
+    }
     video.addEventListener('loadedmetadata', () => { view.start = 0; view.end = 0; ensureView(); tlDirty = true; layoutQC(); requalify(); });
     video.addEventListener('click', togglePlay);
     const v = parseFloat(Store.get('volume'));
