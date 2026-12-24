@@ -126,12 +126,18 @@ const Markers = (() => {
     return `Analysed for ${list}` + (m.from ? ` (from ${m.from})` : '');
   }
   // The QC page's analysis line: Allow (permission for a remembered folder) or Link markers folder….
+  // ↻: read the markers folders again (markers can be written while you QC).
+  function again() { qc.key = null; window.dispatchEvent(new CustomEvent('analysis-updated', { detail: {} })); }
+  function againButton() {
+    const b = document.createElement('button'); b.className = 'textbtn ana-act mk-again'; b.textContent = '↻';
+    b.title = 'Look for video markers again'; b.onclick = again; return b;
+  }
   async function qcActions(el) {
     if (!el) return;
     const v = state.videos.find(x => x.name === state.selectedVideo);
     const m = v ? await match(v) : null;
     el.querySelectorAll('.ana-act').forEach(b => b.remove());
-    if (m) return;
+    if (m) { if (!quiet()) el.appendChild(againButton()); return; }
     if (qc.ask) {
       const b = document.createElement('button'); b.className = 'textbtn ana-act'; b.textContent = 'Allow';
       b.title = `Markers may be in “${qc.ask.name}”: Chrome asks for permission once per visit`;
@@ -142,6 +148,7 @@ const Markers = (() => {
     const l = document.createElement('button'); l.className = 'textbtn ana-act'; l.textContent = 'Link markers folder…';
     l.title = 'Point to the VideoMarkers folder for these videos (for example when the proxies were analysed in another folder)';
     l.onclick = linkMarkers; el.appendChild(l);
+    el.appendChild(againButton());
   }
   async function linkMarkers() {
     const vh = state.vidHandle;
@@ -192,5 +199,5 @@ const Markers = (() => {
     const has = { text: !!(text || r.credits), blacks: !!r.blacks, flags: !!r.flags };
     return spans.length || blacks.length || r.credits || text || r.blacks ? { video: null, credits: spans, label: text ? 'On-screen text' : 'Credits', allText: !!text, blacks, cards, unknown, scannedTo, has } : null;
   }
-  return { FORMAT, VERSION, MARKERS_DIR, SUFFIX, DELIVERY, markersPathFor, parse, readDirHandle, readNative, forVideo, statusLine, summary, qcActions, marks, quiet };
+  return { FORMAT, VERSION, MARKERS_DIR, SUFFIX, DELIVERY, markersPathFor, parse, readDirHandle, readNative, forVideo, statusLine, summary, qcActions, marks, quiet, again, againButton };
 })();

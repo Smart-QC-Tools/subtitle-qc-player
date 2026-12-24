@@ -506,6 +506,8 @@ function renderLibrary() {
   const hiddenV = state.videos.length - vids.length;
   $('#videoCount').innerHTML = (showTitle() ? `<span class="common-l">${esc(showTitle())}</span> ` : '') +
     (state.videos.length ? `<span class="muted">${vids.length}${hiddenV ? ` of ${state.videos.length}` : ''}</span>` : '');
+  // 1.0.0 shows no markers line until markers are found: its ↻ sits in the Videos heading
+  if (Markers.quiet() && state.videos.length) $('#videoCount').appendChild(Markers.againButton());
   // fixed info line for the selected video
   const sv = state.videos.find(v => v.name === state.selectedVideo);
   if (sv) {
@@ -561,9 +563,27 @@ function renderLibrary() {
     </div>`).join('');
 }
 
+// After a click in the video list, ↑ / ↓ move through the episodes (until a click elsewhere). The row is marked at
+// once; the episode loads when the key rests for a moment, so holding the key doesn't load every one on the way.
+const QCListNav = {
+  active: false, timer: null, pending: null,
+  move(dir) {
+    const rows = [...document.querySelectorAll('#videoList .vrow')];
+    if (!rows.length) return;
+    const cur = rows.findIndex(r => r.dataset.v === (this.pending || state.selectedVideo));
+    const next = rows[Math.max(0, Math.min(rows.length - 1, cur < 0 ? 0 : cur + dir))];
+    if (!next || next.dataset.v === (this.pending || state.selectedVideo)) return;
+    rows.forEach(r => r.classList.toggle('sel', r === next));
+    next.scrollIntoView({ block: 'nearest' });
+    this.pending = next.dataset.v;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { const n = this.pending; this.pending = null; if (n) selectVideo(n); }, 250);
+  },
+};
 async function selectVideo(name, { autoSub = true } = {}) {
   const v = state.videos.find(x => x.name === name);
   if (!v) return;
+  if (state.selectedVideo !== name && Player.resetFilters) Player.resetFilters();   // another episode: filters start over
   state.selectedVideo = name;
   if (Player.currentVideoFile() !== v.file) await Player.loadVideoFile(v.file, v.codec, v.probe);
   if (autoSub) {
@@ -664,8 +684,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const exc = e.target.closest('button.excl');
     if (exc) return includeVideo(exc.dataset.n, false);
     if (e.target.closest('details.ign')) { if (e.target.tagName === 'SUMMARY') state.ignOpen = !e.target.parentElement.open; return; }
-    const li = e.target.closest('.vrow'); if (li && li.dataset.v) selectVideo(li.dataset.v);
+    const li = e.target.closest('.vrow'); if (li && li.dataset.v) { QCListNav.active = true; selectVideo(li.dataset.v); }
   });
+  // A click anywhere else gives ↑ / ↓ back to the events.
+  document.addEventListener('mousedown', e => { if (!e.target.closest || !e.target.closest('#videoList')) QCListNav.active = false; }, true);
   $('#subList').addEventListener('click', e => { const li = e.target.closest('.li'); if (li) { const r = state.subs.find(x => x.name === li.dataset.f); if (r) openSubtitle(r); } });
   document.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drag'); });
   document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); });

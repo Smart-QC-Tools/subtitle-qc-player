@@ -145,8 +145,34 @@
   const MOVED_MSG = (name) => `<b>Can't read “${esc(name)}”.</b> It may have been moved, renamed or deleted. ` +
     (document.getElementById('rescan') && !document.getElementById('rescan').hidden ? 'Click ↻ Rescan to refresh the list.' : 'Choose the folder again to refresh the list.');
 
+  // Safari drops the picture of a paused ProRes video after a second or two (it goes black). There, while paused, a
+  // copy of the frame on a canvas covers the video (subtitles stay above it); playing hides it again.
+  const FREEZE = !NATIVE && typeof CHROMIUM !== 'undefined' && !CHROMIUM;
+  let freezeCv = null;
+  function freezeSetup() {
+    if (!FREEZE || !video || freezeCv) return;
+    freezeCv = document.createElement('canvas'); freezeCv.id = 'freezeFrame'; freezeCv.hidden = true;
+    stage.insertBefore(freezeCv, overlay);
+    const grab = () => { if (video.paused && !video.seeking) requestAnimationFrame(() => requestAnimationFrame(freezeCapture)); };
+    for (const ev of ['pause', 'seeked', 'loadeddata']) video.addEventListener(ev, grab);
+    for (const ev of ['play', 'emptied']) video.addEventListener(ev, () => { freezeCv.hidden = true; });
+  }
+  function freezeCapture() {
+    if (!freezeCv || !video.paused || video.seeking || !video.videoWidth || video.error) return;
+    const w = video.videoWidth, h = video.videoHeight;
+    if (freezeCv.width !== w) freezeCv.width = w;
+    if (freezeCv.height !== h) freezeCv.height = h;
+    try { freezeCv.getContext('2d').drawImage(video, 0, 0, w, h); } catch (e) { freezeCv.hidden = true; return; }
+    placeFreeze(); freezeCv.hidden = false;
+  }
+  function placeFreeze() {
+    if (!freezeCv || !video) return;
+    Object.assign(freezeCv.style, { left: video.offsetLeft + 'px', top: video.offsetTop + 'px', width: video.clientWidth + 'px', height: video.clientHeight + 'px' });
+  }
+
   async function loadVideoFile(file, codec, probe) {
     ensureVideoElement();
+    freezeSetup();
     bindTransport();
     setSpeed(0);
     currentVideoFile = file;

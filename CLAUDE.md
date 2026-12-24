@@ -55,6 +55,13 @@ Replaces Rouge Gorge / Annotation Edit for *checking* (no subtitle editing yet; 
   Waveform: if the background worker can't be created, errors before answering or is silent for 8 s, the same reader
   runs on the page (`inlineWaveWorker`, timeline.js); Safari's empty "Audio" menu (2026-12-01) was most likely that.
   Safari can't reopen last time's folders (no stored folder handles): no "Reopen" there.
+  Safari, paused ProRes goes black after 1–2 s: outside Chromium / the Mac app a canvas copy of the paused frame
+  (`#freezeFrame`, player_api.js, taken after pause / seeked) covers the video until it plays. Jumps while playing:
+  playback holds at the jump until a new frame is shown (rVFC, at most 0.6 s), then plays on (timeline.js bindTransport).
+- QC page (2026-12-24): sorting a column scrolls the table to the top; another episode clears the filter and the search
+  (`Player.resetFilters`, sort kept); after a click in the video list ↑/↓ step through episodes (`QCListNav` in ui.js,
+  loads after 250 ms of rest; a click elsewhere gives the arrows back to the events); ↻ `Markers.again` re-reads markers
+  (end of the "Video markers" line; 1.0.0: in the Videos heading). Shift + ←/→ keeps playing.
 
 ## Testing habits
 - Test in headless Chromium with Playwright (`require('playwright')`, no install needed): load the built HTML,

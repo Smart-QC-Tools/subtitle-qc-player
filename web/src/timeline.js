@@ -618,6 +618,28 @@
     transportBound = true;
     video.controls = false;
     video.addEventListener('play', onVideoPlay); video.addEventListener('pause', onVideoPause); video.addEventListener('ended', () => setSpeed(0));
+    // Safari (ProRes): after a jump while playing, its clock runs on before the new picture is decoded, so the first
+    // moments after the jump are skipped. There, playback holds at the jump until the new frame is shown, then goes on.
+    if (!NATIVE && typeof CHROMIUM !== 'undefined' && !CHROMIUM) {
+      let held = false;
+      video.addEventListener('seeking', () => {
+        if (held || video.paused || !(speed > 0)) return;
+        held = true; ownPause = true; video.pause();
+      });
+      video.addEventListener('seeked', () => {
+        if (!held || video.seeking) return;   // another jump on the way: wait for that one
+        let done = false;
+        const go = () => {
+          if (done) return; done = true;
+          if (!held || video.seeking) return;
+          held = false;
+          if (speed > 0 && video.paused) video.play().catch(() => {});
+        };
+        if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(go);
+        else if (video.readyState >= 3) go();
+        setTimeout(go, 600);   // in case no frame callback comes
+      });
+    }
     video.addEventListener('loadedmetadata', () => { view.start = 0; view.end = 0; ensureView(); tlDirty = true; layoutQC(); requalify(); });
     video.addEventListener('click', togglePlay);
     const v = parseFloat(Store.get('volume'));
@@ -798,9 +820,10 @@
     if (k === 'l') { if (!e.repeat) stepSpeed(1); return; }
     if (e.altKey) return;   // ⌥ Option + ← / →: nothing (not a shortcut)
     const dir = k === 'ArrowRight' ? 1 : -1;
-    setSpeed(0);
-    if (e.shiftKey) seekTo(video.currentTime + dir * 300);   // Shift: 5 minutes
-    else { stepFrame(dir); return; }
+    if (e.shiftKey) {   // Shift: 5 minutes; playing (either way) keeps playing (user, 2026-12-24)
+      if (speed < 0 && rwRaf) { rwPos = Math.max(0, rwPos + dir * 300); video.currentTime = rwPos; }
+      else seekTo(video.currentTime + dir * 300);
+    } else { setSpeed(0); stepFrame(dir); return; }
     keepInView(); tlDirty = true;
   }, true);
   // Up / down arrows: previous / next subtitle event (only the events shown in the list, so a filter
@@ -848,6 +871,7 @@
       seekFrame(e.key === 'ArrowDown' && d ? Math.floor((d - 0.001) * fps()) : 0);
       return;
     }
+    if (typeof QCListNav !== 'undefined' && QCListNav.active) { QCListNav.move(e.key === 'ArrowDown' ? 1 : -1); return; }   // episodes
     stepEvent(e.key === 'ArrowDown' ? 1 : -1);
   }, true);
   document.addEventListener('keyup', (e) => {
